@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Intelligence Lab</title><style>
+#echoInspect label{display:flex;align-items:center;justify-content:space-between;font-size:14px}#echoInspect input{width:100%;height:28px;margin:0}#echoPair{font:12px/1.55 var(--mono);overflow-wrap:anywhere}
 .mdpTable{border-collapse:collapse;width:100%;text-align:right;font:inherit}
 .mdpTable :is(th,td){padding:3px 5px;text-align:right;border-bottom:1px solid var(--line)}
 .mdpTable .mdpCurrent{background:var(--paper);font-weight:bold;color:var(--teal)}
@@ -2351,6 +2352,637 @@ function qLab(){
  $('#controls').oninput=draw;$('#reset').onclick=()=>{step.value=1;rate.value=50;draw()};draw();
 }
 
+// Binary variables; -1 means unobserved, not false. CPT order: 00, 01, 10, 11.
+function printNet(prior=20,lamp=-1,beta=-1,mode='or'){
+ const on={or:[0,1,1,1],noisy:[.1,.8,.8,.9],coin:[.5,.5,.5,.5]}[mode];
+ const rows=[],mass=[0,0];
+ for(const a of [0,1])for(const b of [0,1]){
+  const p=(a?prior:100-prior)/100*(b?.25:.75),q=on[2*a+b];
+  const off=p*(1-q),lit=p*q;
+  const kept=beta!==-1&&beta!==b?0:lamp===1?lit:lamp===0?off:off+lit;
+  mass[a]+=kept;rows.push({a,b,q,off,lit,kept});
+ }
+ const z=mass[0]+mass[1];
+ return {rows,mass,z,posterior:z?mass[1]/z:null};
+}
+const netLesson={
+ id:'bayesNet',group:'Decisions',short:'Bayes nets',title:'Who sent the print job?',instrument:'Two senders, one lamp',formula:'A → L ← B',
+ intro:'In one minute, Ada and Ben independently decide whether to send a job to a shared printer. Ada sends with probability 20%, Ben with 25%. The lamp lights if at least one sends. Both can send. You see the light, but not the queue.',
+ pred:['You already know the lamp is on. Now Ben confirms he sent a job. What happens to your estimate that Ada sent one too?',['It rises','It falls','It cannot change'],1,'Ben alone accounts for the light. Ada is still possible, but the light no longer gives you a reason to favor her.'],
+ base:'A Bayes net is a recipe for assigning probability to complete stories. Each node is a variable. A and B record who sent a job; L records the light. Write 1 for yes and 0 for no. An arrow points from a parent to a variable whose probability table uses that parent.',
+ experiment:'Keep Ada at 20%. Read across a row: AB = 01 means Ben alone. On % is the chance of light given those senders. Dark and Lit are joint probabilities for complete stories. Keep adds only the parts compatible with your observations. Hidden means you did not look.',
+ task:'With the lamp hidden, switch Ben from Hidden to Sent. Did Ada’s chance change? Reset. Set Lamp to Lit, then Ben to Sent. Which stories disappeared this time?</p><p>Try Ben absent instead. Then keep Ben at Sent and set Lamp to Dark. Can you divide by what remains? Change the lamp rule to Noisy and try again.',
+ heading:'Build eight stories from three local rules',
+ derivation:`<p>A directed acyclic graph (DAG) has arrows but no way to follow them back to your starting point. That lets us put parents before children: decide A, decide B, then set L. The arrows specify which inputs a table may use. They do not prove causation.</p>
+ <p>Each node has a conditional probability table (CPT). A root has no parents, so its table is just a prior: Ada gets (0.8, 0.2) for (absent, sent), Ben (0.75, 0.25). L needs a row for every pair of parent values. For AB = 00, 01, 10, 11 the perfect lamp gives P(L=1 | A,B) = 0, 1, 1, 1. Read the bar as “given.” Subtract each entry from one for Dark. Each pair of outcomes within a row sums to one, not the column.</p>
+ <h2>Multiply along one story</h2><p>The chain rule narrows the population one fact at a time. Lowercase letters stand for particular values. Independence is the step that lets us replace P(b | a) with P(b).</p>
+ <div class="eq">P(a,b,l) = P(a) P(b | a) P(l | a,b)<br>= P(a) P(b) P(l | a,b)<br>P(1,0,1) = 0.2 × 0.75 × 1 = 0.15</div>
+ <p>This factorization uses one factor per node, conditioned on its parents. Sum over both lamp outcomes and the last factor sums to one. What remains is P(a) P(b). So even if Ben tells you he sent a job, without looking at L you still give Ada 20%.</p>
+ <h2>Add across stories, then divide</h2><p>Now the query is A, the evidence is L=1 and B is hidden. Enumeration means keeping all matching stories and summing over every hidden value. The two piles are joint masses, not yet the posterior (your updated distribution).</p>
+ <div class="eq">Ada absent: 0 + 0.20 = 0.20<br>Ada sent: 0.15 + 0.05 = 0.20<br>P(lit) = 0.20 + 0.20 = 0.40<br>P(A=1 | lit) = 0.20 / 0.40 = 50%</div>
+ <p>Normalize by dividing both piles by the total compatible mass. Count the both-sent story just once. Three lit stories do not mean three equally likely stories.</p>
+ <h2>Why independence breaks</h2><p>The arrows meet head to head at L, a collider. Among lit minutes with Ben present, only 01 and 11 remain. Ada’s share is 0.05 / (0.20 + 0.05) = 20%, down from 50%. With Ben absent she accounts for every lit minute. This is explaining away: Ben explains the evidence, not a change in Ada’s behavior.</p>`,
+ trap:'Conditioning on a collider permits dependence; it does not force it. Switch to Coin: every row lights half the time. Filtering for light halves both piles equally, so the factor cancels. With perfect OR, Dark plus Ben sent is impossible: a zero denominator means undefined, not 0%.',
+ code:`from fractions import Fraction as F
+from itertools import product
+
+def infer(prior, lamp=None, ben=None, on=(0, 1, 1, 1)):
+    mass = [F(0), F(0)]
+    for a, b, l in product((0, 1), repeat=3):
+        if lamp is not None and l != lamp:
+            continue
+        if ben is not None and b != ben:
+            continue
+        pa = prior if a else 1 - prior
+        pb = F(1, 4) if b else F(3, 4)
+        q = on[2*a + b]
+        mass[a] += pa * pb * (q if l else 1 - q)
+    return mass[1] / sum(mass) if sum(mass) else None
+
+for lamp, ben in [(None, 1), (1, None), (1, 1), (0, 1)]:
+    print(lamp, ben, infer(F(1, 5), lamp, ben))`,
+ codeGuide:'Each line prints the lamp observation, Ben observation and Ada posterior. None in an input means hidden; in the result it means impossible evidence. Replace the default on tuple with (F(1,10), F(8,10), F(8,10), F(9,10)). Predict which line stops returning None.',
+ question:'Two independent bots flag a file with probabilities 1/2 and 1/4. A badge appears exactly when at least one flags it. Given a badge, what percent of such files did the first bot flag? Enter a number from 0 to 100.',answer:'80',hint:'Count files flagged by the first bot, then add only files flagged by the second alone to the denominator.',why:'The first flags 4 of 8 equal shares. The second alone adds 1 of 8. Of the 5 badge shares, 4 include the first: 80%.',transfer:'How could observing a shared effect make two independent inputs informative about each other?',
+ sources:[B('bayes-nets/representation','6.3 · Bayesian Network Representation'),B('bayes-nets/inference','6.2 · Probabilistic Inference'),B('bayes-nets/d-separation','6.5.3 · Common Effect')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='qLearning')+1,0,netLesson);
+extensions.bayesNet=['Imagine sorting photos of the printer twice. First throw away photos that contradict what you saw. Then ask what fraction of the remaining photos show a job from Ada.',
+ 'A probability of 0.15 is 15 of 100 equal shares. If 40 shares survive and 15 of those are Ada alone, her solo share among survivors is 15/40, not 15/100.',
+ '<h3>What if the lamp misses jobs?</h3><p>With Noisy, the light sometimes comes on even in an empty minute. At the original priors, the four lit masses in AB order are 0.60 × 0.1, 0.20 × 0.8, 0.15 × 0.8 and 0.05 × 0.9. Ada gets the last two: 0.165 out of 0.385. Now even if Ben is absent, light is not proof of Ada. Which row keeps her posterior below one?</p>',
+ 'Why does summing over an unseen lamp restore the prior, while observing a dark lamp can rule out both jobs?'];
+function netLab(){
+ const menu=(id,label,items)=>`<label for="${id}">${label}<select id="${id}">${items.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>`;
+ $('#lab').innerHTML=`<div class="line"><b>Ada → Lamp ← Ben</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${range('netPrior','Ada prior · Ben fixed at 25%',0,100,10,20)}
+ ${menu('netRule','Lamp rule',[['or','Perfect OR'],['noisy','Noisy'],['coin','Coin']])}
+ ${menu('netLamp','Lamp',[[-1,'Hidden'],[1,'Lit'],[0,'Dark']])}
+ ${menu('netBen','Ben',[[-1,'Hidden'],[1,'Sent'],[0,'Absent']])}</div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const prior=$('#netPrior'),lamp=$('#netLamp'),ben=$('#netBen'),rule=$('#netRule');
+ prior.closest('label').htmlFor=prior.id;
+ function draw(){
+  prior.previousElementSibling.value=prior.value+'%';
+  const {rows,mass,z,posterior}=printNet(+prior.value,+lamp.value,+ben.value,rule.value);
+  const fmt=x=>String(+x.toFixed(4));
+  $('#stats').innerHTML=`<strong>${z?fmt(100*posterior)+'%':'Undefined'}</strong><span>Ada sent · given evidence</span>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><caption>On % given AB · masses from 0 to 1</caption><thead><tr><th>AB</th><th>On %</th><th>Dark</th><th>Lit</th><th>Keep</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.kept?'mdpCurrent':''}"><th scope="row">${r.a}${r.b}</th><td>${fmt(100*r.q)}</td><td>${fmt(r.off)}</td><td>${fmt(r.lit)}</td><td>${fmt(r.kept)}</td></tr>`).join('')}</tbody></table>`;
+  $('#trace').innerHTML=mass.map((m,i)=>`A=${i}: ${fmt(rows[2*i].kept)} + ${fmt(rows[2*i+1].kept)} = ${fmt(m)}`).join('<br>')+`<br>Evidence: ${fmt(mass[0])} + ${fmt(mass[1])} = ${fmt(z)}<br><b>${z?`Ada’s share: ${fmt(mass[1])} / ${fmt(z)}`:'Impossible evidence · cannot divide by zero'}</b>`;
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{prior.value=20;lamp.value=ben.value=-1;rule.value='or';draw()};draw();
+}
+
+// Binary dense factors. Keys use the named axes in order, never positional joins.
+function relayVE(order='ABH',x=1,y=1,prior=50){
+ const axes='QHAB',steps=[];
+ function table(scope,fn){
+  const cells={};
+  for(let n=0;n<2**scope.length;n++){
+   const bits=n.toString(2).padStart(scope.length,'0');
+   const row=Object.fromEntries([...scope].map((v,i)=>[v,+bits[i]]));
+   cells[bits]=fn(row);
+  }
+  return {scope,cells,size:Object.keys(cells).length,at:r=>cells[[...scope].map(v=>r[v]).join('')]};
+ }
+ const edge=(uv,p)=>table(uv,r=>r[uv[0]]===r[uv[1]]?p:1-p);
+ const fix=(f,v,b)=>table(f.scope.replace(v,''),r=>f.at({...r,[v]:b}));
+ const join=fs=>table([...axes].filter(v=>fs.some(f=>f.scope.includes(v))).join(''),r=>fs.reduce((p,f)=>p*f.at(r),1));
+ const lx=fix(edge('AX',.9),'X',x),ly=fix(edge('BY',.7),'Y',y);
+ let pool=[table('Q',r=>r.Q?prior/100:1-prior/100),edge('QH',.8),edge('HA',.75),edge('HB',.75),lx,ly];
+ for(const v of order){
+  const uses=f=>f.scope.includes(v),bucket=pool.filter(uses),joint=join(bucket);
+  const out=table(joint.scope.replace(v,''),r=>joint.at({...r,[v]:0})+joint.at({...r,[v]:1}));
+  steps.push({v,inputs:bucket.map(f=>f.scope),joint,out});
+  pool=[...pool.filter(f=>!uses(f)),out];
+ }
+ const m=join(pool),mass=[m.at({Q:0}),m.at({Q:1})],z=mass[0]+mass[1];
+ return {steps,lx,ly,mass,z,posterior:z?mass[1]/z:null,peak:Math.max(...steps.map(s=>s.joint.size))};
+}
+// A separate path: score complete compatible stories without any factor operations.
+function relayCensus(x,y,prior){
+ const mass=[0,0];
+ for(let q=0;q<2;q++)for(let h=0;h<2;h++)for(let a=0;a<2;a++)for(let b=0;b<2;b++){
+  mass[q]+=(q?prior:100-prior)*(q===h?8:2)*(h===a?75:25)*(h===b?75:25)*(a===x?9:1)*(b===y?7:3)/1e9;
+ }
+ return mass;
+}
+const veLesson={
+ id:'elimination',group:'Decisions',short:'Variable elimination',title:'Can we skip whole stories?',instrument:'One signal, two reports',formula:'Σₐ f(a,h) g(a)',
+ intro:'A transmitter sends a fair bit Q. A hub H receives a noisy copy and sends copies A and B to two displays. Given H, the branches flip bits independently. Both displays read 1. To infer what was sent, do you need to score every way the signal could have traveled?',
+ pred:['You sum away the hub before the two branches instead of after them. What can change in exact arithmetic?',['Only the posterior','Only the largest table','Both'],1,'Finite sums commute. But removing the hub first forces its neighbors into one table.'],
+ base:'Each arrow copies its input or flips it. Q → H copies 80% of the time. H → A and H → B each copy 75%. A → X copies 90%, B → Y copies 70%. Flips are independent. We observe X and Y, keep Q as the query and sum away H, A and B.',
+ experiment:'A factor is a table of weights indexed by variables called axes. HA means four rows: 00, 01, 10, 11. For each hidden bit, multiply the tables that mention it, then add the two rows that differ only in that bit. Peak counts rows in the largest single product, not total memory.',
+ task:'Start with A → B → H. Read the first row as “join on A, then lose A.” Move H to the middle, then first. Which axes did you force together? Compare the peaks with the 16 stories checked separately.</p><p>Now choose reports 10. Which display should you trust more? Change only the prior, then swap the order again. Look for a change in the two masses, not just the rounded percent.',
+ heading:'Pull a sum inside the product',
+ derivation:`<p>Write lowercase letters for fixed values. For each q, enumeration adds eight compatible stories. Across both q values that is 16, even after fixing the two displays. The network gives us this product:</p>
+ <div class="eq">m(q) = P(q,x,y)<br>= Σₕ Σₐ Σ<sub>b</sub> P(q) P(h|q) P(a|h) P(b|h) P(x|a) P(y|b)</div>
+ <h2>1 · Restrict observed axes</h2><p>Take X=1. Keep that slice of the four-cell AX table. The result L(A) has weights (0.1, 0.9) for A=0,1. Likewise Y=1 gives R(B) = (0.3, 0.7). We fixed a value, not a distribution over possible readings. Adding both X outcomes would give (1, 1) and erase the report.</p>
+ <h2>2 · Multiply matching rows</h2><p>Only P(a|h) and L(a) need a. Their product has the union of axes HA and A, namely HA. Use the same a for both lookups. For h=1 the two cells are 0.25 × 0.1 and 0.75 × 0.9. No cross terms. Factors need not sum to one.</p>
+ <h2>3 · Sum out a hidden axis</h2><p>Write f(a,h) = P(a|h). Let C be the product of the factors that do not mention a. By distributivity, Σₐ C f(a,h)L(a) = C Σₐ f(a,h)L(a). Call the inner sum u(h), the likelihood of the X report given h. Compute the inner sum once per h and reuse it for every q and b.</p>
+ <div class="eq">u(1) = 0.025 + 0.675 = 0.70<br>u(0) = 0.75 × 0.1 + 0.25 × 0.9 = 0.30<br>v(h) = Σ<sub>b</sub> P(b|h) R(b) → (0.40, 0.60)<br>m(q) = P(q) Σₕ P(h|q) u(h) v(h)</div>
+ <p>Replace all factors touching the eliminated variable with their summed product. The product of the remaining tables now equals the old product summed over that variable, for every remaining assignment. Repeat this argument at each step. Finite sums can change order without changing m.</p>
+ <h2>4 · Normalize across the query</h2><p>The two hub weights are 0.30 × 0.40 = 0.12 and 0.70 × 0.60 = 0.42. Weight them by the hub rule and multiply by the fair prior.</p>
+ <div class="eq">m(0) = 0.5(0.8 × 0.12 + 0.2 × 0.42) = 0.09<br>m(1) = 0.5(0.2 × 0.12 + 0.8 × 0.42) = 0.18<br>P(Q=1 | 11) = 0.18 / (0.09 + 0.18) = 2/3</div>
+ <p>The denominator is the probability of the reports. If zero, the conditional is undefined. Do not normalize each hidden row separately: that can discard relative likelihoods.</p>
+ <h2>Same answer, different tables</h2><p>Branches first: HA → H, HB → H, QH → Q. Each product has four cells and each result two. Hub first: QH × HA × HB needs QHAB, all 16 cells, leaving eight on QAB. A and B become coupled through the missing hub. The two display likelihoods still wait outside this first product. With H second, one branch has already collapsed, so the largest product uses three axes: eight cells.</p><p>A dense table has one cell per assignment: multiply the domain sizes of its distinct axes. With k binary branches, eliminating the hub first needs 2<sup>k+2</sup> cells for the hub, query and branches together. Branches first keeps each product at four and the work linear in k. This is a property of this graph and order, not a general guarantee. Enumeration can stream stories without storing a joint table; it still visits every story.</p>`,
+ trap:'Summing each factor separately allows inconsistent copies of A. At H=1 that gives (0.25 + 0.75)(0.1 + 0.9) = 1 instead of 0.70. Join all factors that mention A before dropping it.',
+ code:`from fractions import Fraction as F
+from itertools import product
+from math import prod
+
+def table(scope, fn):
+    rows = product((0, 1), repeat=len(scope))
+    return scope, {r: fn(dict(zip(scope, r))) for r in rows}
+
+def read(f, row):
+    scope, cells = f
+    return cells[tuple(row[v] for v in scope)]
+
+def join(fs):
+    axes = sorted(set().union(*(set(s) for s, _ in fs)))
+    return table(axes, lambda r: prod(read(f, r) for f in fs))
+
+def infer(order, x=1, y=1, prior=50):
+    def link(u, v, p):
+        return table(u+v, lambda r: p if r[u] == r[v] else 1-p)
+    # Fix the readings directly in the two likelihoods.
+    fs = [table('Q', lambda r: F(prior if r['Q'] else 100-prior, 100)),
+          link('Q','H',F(4,5)), link('H','A',F(3,4)), link('H','B',F(3,4)),
+          table('A', lambda r: F(9 if r['A']==x else 1, 10)),
+          table('B', lambda r: F(7 if r['B']==y else 3, 10))]
+    sizes = []
+    for v in order:
+        j = join([f for f in fs if v in f[0]])
+        fs = [f for f in fs if v not in f[0]]
+        keep = [u for u in j[0] if u != v]
+        out = table(keep, lambda r: sum(read(j, {**r, v:b}) for b in (0,1)))
+        sizes.append((len(j[1]), len(out[1])))
+        fs.append(out)
+    m = join(fs)[1]
+    z = sum(m.values())
+    return sizes, m[(1,)] / z if z else None
+
+for order in ('ABH', 'AHB', 'HAB'):
+    sizes, posterior = infer(order)
+    print(order, sizes, posterior)`,
+ codeGuide:'Run with Python 3.8 or newer. Each pair counts product rows and rows left after summing. The dictionary keys follow the named axes, even when sorted in a different order. Try infer(order, 1, 0) instead. Predict which column changes.',
+ question:'For one fixed route, a hidden gate is shut or open with weights (0.6, 0.4). An observed beep has likelihoods (0.2, 0.7) in that same order. After joining and summing out the gate, what weight remains for this route?',answer:'0.4',hint:'Match shut with shut and open with open. Add the two products.',why:'0.6 × 0.2 + 0.4 × 0.7 = 0.4. This is a likelihood, not the posterior over routes.',transfer:'What must stay in the table when you remove a hidden variable, and why might that change the cost of the next step?',
+ sources:[B('bayes-nets/elimination','6.6.1 · Variable Elimination'),B('bayes-nets/inference','6.2 · Probabilistic Inference')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='bayesNet')+1,0,veLesson);
+extensions.elimination=['Think of each branch sending the hub a two-number note: how well its report fits each possible hub bit. Neither branch needs to see the other to write its note.',
+ 'Distributivity works backward too: 3 × 5 + 3 × 7 = 3 × (5 + 7). Only pull out a factor if it has the same value for every term of the sum.',
+ '<h3>Why not multiply the two reports given Q?</h3><p>For Q=1, X lights with probability 0.2 × 0.3 + 0.8 × 0.7 = 0.62. Y lights with probability 0.56. Their product is 0.3472, but the correct joint likelihood is 0.36. Both displays saw copies from the same hub. Multiplying these averages would effectively draw a separate hub for each branch. Multiply the two notes for each fixed hub bit first, then average over that one shared bit.</p>',
+ 'If another branch reports through the same hub, which entries of the old computation can you reuse?'];
+function veLab(){
+ const orders=['ABH','BAH','AHB','BHA','HAB','HBA'];
+ $('#lab').innerHTML=`<div class="line"><b>Q → H → A → X<br>Q → H → B → Y</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${range('vePrior','Prior · Q = 1',0,100,10,50)}
+ <label for="veRead">Reports XY<select id="veRead">${['11','10','01','00'].map(s=>`<option>${s}</option>`).join('')}</select></label>
+ <label for="veOrder">Sum out<select id="veOrder">${orders.map(s=>`<option value="${s}">${[...s].join(' → ')}</option>`).join('')}</select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const p=$('#vePrior'),xy=$('#veRead'),o=$('#veOrder'),fmt=n=>String(+n.toFixed(6));p.closest('label').htmlFor=p.id;
+ function draw(){
+  p.previousElementSibling.value=p.value+'%';
+  const [x,y]=[...xy.value].map(Number),r=relayVE(o.value,x,y,+p.value),ref=relayCensus(x,y,+p.value);
+  const ok=ref.every((v,i)=>Math.abs(v-r.mass[i])<1e-12),pair=f=>[f.cells[0],f.cells[1]].map(fmt).join(', ');
+  $('#stats').innerHTML=`<strong>${fmt(100*r.posterior)}%</strong><span>Q = 1 · peak ${r.peak} rows</span>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><caption>Restricted · A (${pair(r.lx)})<br>B (${pair(r.ly)}) · in 0, 1 order</caption><thead><tr><th>Drop</th><th>Product</th><th>Left</th></tr></thead><tbody>${r.steps.map(s=>`<tr class="${s.joint.size===r.peak?'mdpCurrent':''}"><th scope="row">${s.v}</th><td>${s.joint.scope} · ${s.joint.size}</td><td>${s.out.scope} · ${s.out.size}</td></tr>`).join('')}</tbody></table>`;
+  const {v,inputs,joint,out}=r.steps[0];
+  const first=Object.fromEntries([...out.scope].map(u=>[u,0]));
+  const terms=[0,1].map(b=>fmt(joint.at({...first,[v]:b})));
+  $('#trace').innerHTML=`Join ${inputs.join(' × ')} · sum ${v}<br>${out.scope}=${'0'.repeat(out.scope.length)}: ${terms.join(' + ')} = ${fmt(out.at(first))}<br>Mass Q=0, 1: ${r.mass.map(fmt).join(', ')}<br>Normalize: ${fmt(r.mass[1])} / ${fmt(r.z)}<br>16 stories: ${ref.map(fmt).join(', ')} · <b>${ok?'match':'mismatch'}</b>`;
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{p.value=50;xy.value='11';o.value='ABH';draw()};draw();
+}
+// Shared pairs: the second uniform is used only by rejection.
+function echoRun(n=64,scale=0.01,rare=false,seed=4){
+ const p=rare?.02:.5, a=.8*scale,b=(rare?.01:.2)*scale;
+ const z=p*a+(1-p)*b, exact=p*a/z, rows=[];
+ let state=seed, kept=0,hits=0,k=0;
+ function uniform(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}
+ for(let i=0;i<n;i++){
+  const u=uniform(),v=uniform(),q=+(u<p),w=q?a:b,accept=v<w;
+  rows.push({u,v,q,w,accept});k+=q;
+  if(accept){kept++;hits+=q}
+ }
+ const yes=k*a,total=yes+(n-k)*b,squares=k*a*a+(n-k)*b*b;
+ return {p,a,b,z,exact,rows,kept,hits,k,yes,total,squares,reject:kept?hits/kept:null,lw:yes/total,ess:total**2/squares};
+}
+const echoLesson={
+ id:'sampling',group:'Decisions',short:'Approximate inference',title:'What if no sample fits?',instrument:'A call in the rain',formula:'Σ wᵢ qᵢ / Σ wᵢ',
+ intro:'A recorder caught a frog call. How likely is it that a frog was nearby? You could simulate nights and keep only those with a recording. But a recorder that sleeps through most of the night might leave you with an empty pile.',
+ pred:['The recorder now wakes one night in a hundred, independently of frogs. Given a recorded call, what happens to the chance of a nearby frog?',['It falls','It stays the same','It rises'],1,'Waking is equally unlikely on both kinds of night. It changes how often we hear a call, not the odds between its possible causes.'],
+ base:'Frog Q → recording E. We saw E=1. In the pond model a frog is nearby half the time. When awake, the recorder flags 80% of frog nights and 20% of empty nights. In the marsh the prior is 2% and the false alarm rate is 1%. Asleep, it never flags.',
+ experiment:'Both methods draw Q from the prior using the same random number u. Rejection sampling draws E too: keep the night if v falls below its recording chance w. Likelihood weighting fixes E=1 and credits the night with w instead. Inspect any pair below the totals. Changing the budget extends the same sequence.',
+ task:'At the pond, seed 4, try 64 nights at 1% awake. Why is the rejection estimate missing? Raise awake time to 100%. Which numbers stayed fixed?</p><p>Keep 100%, switch to Marsh and inspect night 48. How much of the total weight comes from that single night? Cut the budget to 16. Does a higher effective sample size (ESS) mean you got closer?</p><p>Reset, then choose 100% awake and seed 1. Which estimate is closer this time?',
+ heading:'Two ways to count a night',
+ derivation:`<p>Exact elimination can make huge tables. Here we deliberately use a tiny one so we can measure the error of each estimate. Write p for the frog prior, a and b for the recording chances with and without a frog. Both include the independent wake probability s.</p>
+ <h2>1 · Keep an exact answer in reserve</h2><div class="eq">Z = P(E=1) = pa + (1−p)b<br>P(Q=1 | E=1) = pa / Z</div>
+ <p>At the pond, a = 0.8s and b = 0.2s. For s = 0.01 the two joint masses are 0.004 and 0.001. Only one night in 200 produces a recording on average, but four in five recorded nights have a frog. The common s cancels for s &gt; 0. At s = 0 conditioning would be undefined; the controls exclude that case.</p>
+ <h2>2 · Throw away mismatches</h2><p>Sample parents before children from their conditional tables. Stop at the first disagreement with evidence. Here draw q = 1 if u &lt; p, else 0. Set w to a or b accordingly. With a second independent uniform v, let I = 1 if v &lt; w, else 0. The chance of drawing q and keeping it is P(q)P(E=1|q), exactly its joint mass.</p>
+ <div class="eq">K = Σ Iᵢ &nbsp; · &nbsp; estimate = Σ Iᵢ qᵢ / K<br>E[K] = NZ &nbsp; · &nbsp; P(K=0) = (1−Z)<sup>N</sup></div>
+ <p>For independent nights K is binomial. Given a positive K, the retained nights follow the posterior. At the sleepy pond, 64 attempts yield 0.32 expected matches and about a 73% chance of none. With K=0 there is no estimate, not a 0% estimate. The exact denominator is still positive.</p>
+ <h2>3 · Replace the coin flip by its mean</h2><p>Given q, the average of I is w. Fix the observed node and use that likelihood instead of tossing the second coin. In a larger network sample each unobserved node given its parents, including fixed parents. Multiply the conditional probabilities of all observed values given their respective parents. These are precisely the factors omitted from the sampling distribution.</p>
+ <div class="eq">E[wq] = pa &nbsp; · &nbsp; E[w] = Z<br>estimate = Σ wᵢ qᵢ / Σ wᵢ</div>
+ <p>Divide both sums by N. Under independent sampling their averages converge to the two expectations, so the ratio converges to the posterior for Z &gt; 0. The ratio need not be unbiased at finite N: for one positive-weight draw it just returns q, whose mean is p. Never multiply by the prior again. It already determined how often q appeared.</p>
+ <h2>4 · Count influence, not just rows</h2><div class="eq">ESS = (Σ wᵢ)² / Σ wᵢ²<br>= 1 / Σ (wᵢ / Σ wⱼ)²</div>
+ <p>Equal positive weights give N; one nonzero weight gives 1. With all weights zero neither ESS nor the estimate exists. Common scaling cancels in both. In the awake marsh, seed 4 gives one frog in 64 nights. Its weight is 0.8 against 63 × 0.01. The estimate is 0.8 / 1.43 ≈ 55.94%, compared with 0.016 / 0.0258 ≈ 62.02% exactly. ESS is only 3.16.</p><p>The first 16 nights miss frogs entirely. Their weights agree, so ESS is 16 despite an estimate of zero. ESS diagnoses concentration among the draws you got, not missing regions or a guaranteed error bound. Weighting removes the recording coin flip, not the randomness of which frogs you drew. Compare equal budgets across seeds; a single win proves no ordering.</p>`,
+ trap:'Fixing the recording but giving every night one vote estimates the prior. Conversely, a tiny total weight need not mean low ESS: relative weights matter.',
+ code:`def run(n=64, s=.01, marsh=False, seed=4):
+    p = .02 if marsh else .5
+    a, b = .8*s, (.01 if marsh else .2)*s
+    def uniform():
+        nonlocal seed
+        seed = (1664525*seed + 1013904223) % 2**32
+        return seed / 2**32
+
+    kept = hits = 0
+    weights, positive = [], []
+    for i in range(n):
+        u, v = uniform(), uniform()
+        q = u < p
+        w = a if q else b
+        if v < w:
+            kept += 1
+            hits += q
+        weights.append(w)
+        if q:
+            positive.append(w)
+        # print(i+1, u, v, q, v < w, w)
+    total = sum(weights)
+    exact = p*a / (p*a + (1-p)*b)
+    rejection = hits/kept if kept else None
+    weighted = sum(positive)/total
+    ess = total**2 / sum(w*w for w in weights)
+    return exact, kept, rejection, weighted, ess
+
+for case in [(64,.01,False,4), (64,1,True,4), (64,1,False,1)]:
+    print(*(round(x, 4) if x is not None else None
+            for x in run(*case)))`,
+ codeGuide:'Run with Python 3. Each line gives exact probability, kept count, rejection estimate, weighted estimate and ESS. None means no matches. Uncomment the inner print to reproduce every pair from the lab. The small pseudorandom generator is for replay, not a proof of independence.',
+ question:'A camera flags 3% of passing vans. In 400 independent simulations, how many vans do you expect rejection sampling to keep given a flag?',answer:'12',hint:'Multiply the number of trials by the marginal chance of a flag.',why:'400 × 0.03 = 12 on average. A particular run can keep more, fewer or even none.',transfer:'What can a large ESS tell you, and what might every draw have missed?',
+ sources:[B('bayes-nets/approximate','6.7.2 · Rejection Sampling'),B('bayes-nets/approximate','6.7.3 · Likelihood Weighting')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='elimination')+1,0,echoLesson);
+extensions.sampling=['A rare recording can mean two things: every night is hard to record, or only a rare kind of night is easy to record. The difference matters when you simulate.',
+ 'A conditional probability divides the mass of the joint event by the total mass of the evidence. An indicator is just a number: one for yes, zero for no.',
+ '<h3>Why can rejection come closer?</h3><p>At the fully awake pond with seed 1, 30 of the 64 nights have frogs. Weighting gives 24 / (24 + 6.8), about 77.92%. Rejection happens to keep 27 frog nights and seven others: 27 / 34, about 79.41%. The additional randomness partly cancels the shortage of frogs in this run. It could also make the error worse. Neither method consulted the 80% oracle.</p>',
+ 'How could two recorders give the same posterior and the same weighted estimate but very different rejection counts?'];
+function echoLab(){
+ const counts=[16,64,256,1024,4096];
+ $('#lab').innerHTML=`<div class="line"><b>Q → E = 1</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${range('echoN','Nights',0,4,1,1)}
+ <label for="echoSite">Model<select id="echoSite"><option>Pond</option><option>Marsh</option></select></label>
+ <label for="echoWake">Awake<select id="echoWake">${[1,10,100].map(s=>`<option value="${s}">${s}%</option>`).join('')}</select></label>
+ <label for="echoSeed">Seed<select id="echoSeed">${[4,1,2,3,5].map(s=>`<option>${s}</option>`).join('')}</select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>
+ <div id="echoInspect">${range('echoRow','Inspect night',1,64,1,1)}<div id="echoPair" class="small"></div></div>`;
+ const budget=$('#echoN'),site=$('#echoSite'),wake=$('#echoWake'),seed=$('#echoSeed'),row=$('#echoRow');
+ for(const e of [budget,row])e.closest('label').htmlFor=e.id;
+ const fmt=x=>String(+x.toFixed(8)),pct=x=>(100*x).toFixed(2)+'%';
+ function draw(){
+  const n=counts[+budget.value],r=echoRun(n,+wake.value/100,site.value==='Marsh',+seed.value);
+  budget.previousElementSibling.value=n;budget.setAttribute('aria-valuetext',n+' nights');row.max=n;
+  $('#stats').innerHTML=`<strong>Exact ${pct(r.exact)}</strong><span>P(E) ${fmt(100*r.z)}%</span>`;
+  const line=(label,x)=>`<tr><th scope="row">${label}</th>${x===null?'<td colspan="2">No estimate</td>':`<td>${pct(x)}</td><td>${(100*Math.abs(x-r.exact)).toFixed(2)}</td>`}</tr>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><thead><tr><th>Method</th><th>Frog</th><th>|Δ| pt</th></tr></thead><tbody>${line('Rejection',r.reject)}${line('Weighted',r.lw)}</tbody></table>`;
+  $('#trace').innerHTML=`Kept <b>${r.kept} / ${n}</b> · ${r.hits} with frogs<br>Expected ${fmt(n*r.z)} · P(none) ${pct((1-r.z)**n)}<br>Weight: ${r.k} × ${fmt(r.a)} + ${n-r.k} × ${fmt(r.b)}<br>Frog share: ${fmt(r.yes)} / ${fmt(r.total)}<br>Σw² ${fmt(r.squares)} · <b>ESS ${r.ess.toFixed(2)} / ${n}</b>${!r.k||r.k===n?'<br>Only one kind of night sampled.':''}`;
+  function inspect(){const {u,v,q,w,accept}=r.rows[row.value-1];row.previousElementSibling.value=row.value;
+   $('#echoPair').innerHTML=`u ${u.toFixed(6)} → Q=${q} (p=${r.p})<br>v ${v.toFixed(6)} ${accept?'&lt;':'≥'} w ${fmt(w)} → ${accept?'keep':'drop'}<br>Weighted share ${pct(w/r.total)}`}
+  row.oninput=inspect;inspect();
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{budget.value=1;site.selectedIndex=wake.selectedIndex=seed.selectedIndex=0;row.value=1;draw()};draw();
+}
+
+// State order: off, on. The first reading follows the first transition.
+const fanMotion={Cycling:[[.9,.1],[.3,.7]],Fixed:[[1,0],[0,1]]};
+const fanLoud={Noisy:[.2,.8],Blind:[.5,.5],Perfect:[0,1]};
+function fanPredict(b,T){return [0,1].map(j=>b[0]*T[0][j]+b[1]*T[1][j])}
+function fanFilter(seq,sensor='Noisy',motion='Cycling'){
+ const T=fanMotion[motion],steps=[];
+ let b=[.5,.5],prob=1;
+ for(const e of seq){
+  const prior=fanPredict(b,T),like=fanLoud[sensor].map(x=>e==='L'?x:1-x);
+  const mass=prior.map((x,i)=>x*like[i]),z=mass[0]+mass[1];
+  prob*=z;
+  const post=z?mass.map(x=>x/z):null;
+  steps.push({b,prior,like,mass,z,post,prob,next:post?fanPredict(post,T):null});
+  if(!post)break;
+  b=post;
+ }
+ return steps;
+}
+// Deliberately separate from the forward pass. Sum whole histories in integer tenths.
+function fanPaths(seq,t,sensor='Noisy',motion='Cycling'){
+ if(seq.length>3||t<0||t>seq.length)throw RangeError('Short traces only');
+ const count=2**(seq.length+1),totals=[0,0];
+ for(let mask=0;mask<count;mask++){
+  let weight=1;
+  for(let i=0;i<seq.length;i++){
+   const from=(mask>>i)&1,to=(mask>>(i+1))&1,L=10*fanLoud[sensor][to];
+   weight*=10*fanMotion[motion][from][to]*(seq[i]==='L'?L:10-L);
+  }
+  totals[(mask>>t)&1]+=weight;
+ }
+ const sum=totals[0]+totals[1];
+ return {count,totals,prob:sum/(2*100**seq.length),on:sum?totals[1]/sum:null};
+}
+const fanLesson={
+ id:'filtering',group:'Decisions',short:'Hidden-state filtering',title:'Is the fan still running?',instrument:'Listen through a wall',formula:'b′ ∝ (bT) ⊙ ℓ',
+ intro:'The fan is behind a wall. You hear two loud minutes, then a quiet one. Did it stop, or did the microphone miss it? Instead of building a longer Bayes net from scratch every minute, can you reuse the last answer?',
+ pred:['You already estimated minute one from its sound. Someone edits the recording of minute three. Which estimate for minute one can change?',['The live filter','The hindsight estimate','Both'],1,'A live filter only gets the prefix through minute one. A smoother can use the later sounds too.'],
+ base:'In this hidden Markov model (HMM), X is Off or On. Start at minute zero with equal chances. Each minute the fan first switches or stays, then the microphone reports Loud (L) or Quiet (Q). In Cycling mode an off fan starts with probability 0.1 and a running fan stops with probability 0.3. Noisy hears loud on 80% of running minutes and 20% of off minutes.',
+ experiment:'Move the time slider to decide which sounds have arrived. Read down the two columns: move probability between states, multiply by the chance of the sound in each state, then divide by the sum. Compare the live result to the next-minute forecast and to a separate calculation that can hear the whole tape.',
+ task:'At minute 1, change sound 2 to Quiet. Which estimate moved? Advance to minute 2. Why does the new sound matter now?</p><p>Reset. Try Blind: does the estimate stay at half, or does the fan still change? Then pair Fixed with Perfect and advance through L, L, Q. Which minute first breaks the model? Change only the last sound to repair it.',
+ heading:'Move the mass, then listen',
+ derivation:`<p>Think of a row vector b as two piles of probability, ordered (Off, On). A hidden state is the physical condition, not our guess. The next state depends on the past only through the present state. A reading depends only on the state at its own minute. These two assumptions let us forget the detailed histories after adding their weights.</p>
+ <h2>1 · Prediction before the sound</h2><p>Each row of T names a starting state, each column a destination. Rows sum to one. Cycling allows switches; Fixed forbids them.</p>
+ <div class="eq">Cycling T = [[0.9, 0.1], [0.3, 0.7]]<br>Fixed T = [[1, 0], [0, 1]]<br>pₜ(j) = Σᵢ bₜ₋₁(i) Tᵢⱼ</div>
+ <p>Start at b₀ = (0.5, 0.5). Two routes lead to On: start up (0.5 × 0.1) or stay on (0.5 × 0.7). Add to get 0.4. The other 0.6 is Off. No minute-one evidence entered this calculation.</p>
+ <h2>2 · Update after the sound</h2><p>The emission table has states for rows and sounds (L, Q) for columns. Select the column you heard. Its entries are likelihoods, not probabilities of states given that sound. They need not sum to one.</p>
+ <div class="eq">Noisy E = [[0.2, 0.8], [0.8, 0.2]]<br>ℓ(j) = P(eₜ | Xₜ=j)<br>m(j) = pₜ(j) ℓ(j) &nbsp; · &nbsp; Zₜ = Σⱼ m(j)<br>bₜ(j) = m(j) / Zₜ</div>
+ <p>For L the masses are (0.6 × 0.2, 0.4 × 0.8) = (0.12, 0.32). Loud has probability 0.44. Among loud minutes, On gets 0.32 / 0.44 = 8/11. This is filtering: P(Xₜ | e₁:ₜ). Carry both probabilities forward, not just the winning label. The next On prediction is (3/11) × 0.1 + (8/11) × 0.7 = 59/110. If the next sound is loud again the filter reaches 236/287.</p>
+ <h2>3 · Which clock are you asking about?</h2><p>Prediction asks about a later state using only the sounds so far. Multiply by T again for each unheard minute. Smoothing asks about an earlier state using later evidence too: P(Xₖ | e₁:ₜ) for k &lt; t. With LLQ, minute one is 72.73% On live but 80.74% in hindsight. The later sounds tell us something about the first state because the fan tends to persist. This does not change what you knew then.</p>
+ <h2>4 · Check the shortcut</h2><div class="eq">path weight = b₀(x₀) × ∏ᵣ T(xᵣ₋₁,xᵣ) E(xᵣ,eᵣ)</div>
+ <p>For L, the Off→On path weighs 0.5 × 0.1 × 0.8 = 0.04. On→On contributes 0.28. Group all paths by the state at the minute in question, then normalize once. The lab checks the filter with prefix paths and computes hindsight with all 16 histories, including zero-weight paths. Their total weight equals the product of the successive Z values for the same evidence.</p>
+ <p>Even with two states there are 2<sup>t+1</sup> paths through minute t. The oracle stops at three readings. Filtering is variable elimination in time order: all paths ending in i have identical next-step factors, so sum them before extending. For K states and a dense transition matrix, t steps cost O(tK²) with O(K) working memory beyond the model if you keep only the current belief. The lab saves rows for inspection.</p>
+ <h2>5 · When division fails</h2><p>Blind gives either sound probability 0.5 in both states, so the factor cancels. Perfect hears L exactly when On. With Fixed and Perfect, L puts all mass on On; a later Q requires Off, which is unreachable. Z = 0 means impossible evidence under this model. Stop at that reading. There is no posterior to propagate. Check the recording or revise the assumptions rather than silently resetting to half.</p>`,
+ trap:'Quiet is an observation, not missing data. With no reading and no information in its absence, just predict. With Quiet, multiply by the Quiet column.',
+ code:`from fractions import Fraction as F
+
+def listen(tape, loud=(2, 8), move=(1, 7)):
+    # Inputs in tenths: P(loud | state), P(next on | state)
+    on = F(1, 2)
+    for sound in tape:
+        p = ((1-on)*move[0] + on*move[1]) / 10
+        a, b = (F(x if sound == 'L' else 10-x, 10)
+                for x in loud)
+        off_mass, on_mass = (1-p)*a, p*b
+        z = off_mass + on_mass
+        if not z:
+            yield p, z, None
+            return
+        on = on_mass / z
+        yield p, z, on
+
+for row in listen('LLQ'):
+    print(*row)
+for row in listen('LQ', (0, 10), (0, 10)):
+    print(*row)`,
+ codeGuide:'Run in Python 3. Each line gives predicted On, the probability of this reading given earlier ones, and filtered On. Fractions keep the arithmetic exact. The second tape uses Perfect and Fixed. Try changing just the sensor to (5, 5).',
+ question:'A pump is 75% likely to be on now. It stays on with probability 0.7 and starts from off with probability 0.1. Before the next reading, what percent chance is it on next minute?',answer:'55',hint:'Add the two routes to On, each weighted by its starting chance.',why:'0.75 × 0.7 + 0.25 × 0.1 = 0.55. No sound has arrived, so there is no emission factor.',transfer:'How could a later reading revise a past estimate without changing the live filter saved at that time?',
+ sources:[B('hmms/hmm','8.2 · Hidden Markov Models'),B('hmms/hmm','8.2.1 · The Forward Algorithm')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='sampling')+1,0,fanLesson);
+extensions.filtering=['Two loud minutes might be one continuous run. Treating the readings as fresh independent experiments throws away what the first minute told you about the second.',
+ 'A row of conditional probabilities answers one question for a fixed starting state. To combine possible starting states, weight each row by your current belief.',
+ '<h3>What gets lost if you keep only On?</h3><p>After L, choosing the more likely state and treating it as certain predicts 70% On next minute. Keeping both possibilities predicts only about 54%. That gap comes from the 3/11 chance the fan was off. A hard decision may be useful for turning on a warning light, but it is a poor replacement for the distribution that drives the next update.</p>',
+ 'If the microphone itself sometimes sticks for several minutes, which independence assumption fails? What might you add to the hidden state?'];
+function fanLab(){
+ const pick=(id,label,values,selected)=>`<label for="${id}">${label}<select id="${id}">${values.map(v=>`<option value="${v}" ${v===selected?'selected':''}>${v==='L'?'Loud':v==='Q'?'Quiet':v}</option>`).join('')}</select></label>`;
+ $('#lab').innerHTML=`<div class="line"><b>Fan · three minutes</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${pick('fanMode','Motion',Object.keys(fanMotion))}${pick('fanMic','Sensor',Object.keys(fanLoud))}
+ ${[1,2,3].map(i=>pick('sound'+i,'Sound '+i,['L','Q'],i===3?'Q':'L')).join('')}${range('fanTime','Minute',1,3,1,1)}</div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const time=$('#fanTime');time.closest('label').htmlFor=time.id;
+ const fmt=x=>String(+x.toFixed(6)),pct=x=>x==null?'Undefined':(100*x).toFixed(2)+'%';
+ function draw(){
+  const t=+time.value,m=$('#fanMode').value,s=$('#fanMic').value,T=fanMotion[m];
+  const tape=[1,2,3].map(i=>$('#sound'+i).value).join(''),prefix=tape.slice(0,t);
+  const steps=fanFilter(prefix,s,m),r=steps[steps.length-1],k=steps.length;
+  const audit=fanPaths(prefix,t,s,m),full=fanPaths(tape,t,s,m);
+  time.previousElementSibling.value=t;
+  $('#stats').innerHTML=`<strong>${r.post?'On '+pct(r.post[1]):'Impossible at '+k}</strong><span>Heard ${prefix.slice(0,k)}</span>`;
+  const row=(name,pair)=>`<tr><th scope="row">${name}</th>${pair.map(x=>`<td>${fmt(x)}</td>`).join('')}</tr>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><thead><tr><th>Minute ${k}</th><th>Off</th><th>On</th></tr></thead><tbody>${row('T from Off',T[0])}${row('T from On',T[1])}${row('Previous',r.b)}${row('Predict',r.prior)}${row('× P('+prefix[k-1]+' | state)',r.like)}${row('Mass',r.mass)}${r.post?row('÷ '+fmt(r.z),r.post):''}</tbody></table>`;
+  $('#trace').innerHTML=`Z = ${fmt(r.z)} · P(${prefix.slice(0,k)}) = ${fmt(r.prob)}<br>`+(r.post?
+   `Predict On at ${t+1}: <b>${pct(r.next[1])}</b><br>Filter check · ${audit.count} paths: ${pct(audit.on)}<br>${t<3?'Smooth':'Final'} On at ${t} with ${tape}: <b>${pct(full.on)}</b>${full.on===null?'<br>Full tape impossible. Prefix still valid.':''}`:
+   `No posterior or forecast. Both masses are zero. Stopped at ${k}. ${audit.count} prefix paths have zero total weight.`);
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{for(const e of $('#controls').querySelectorAll('select'))e.selectedIndex=e.id==='sound3'?1:0;time.value=1;draw()};draw();
+}
+// Bootstrap filter. Alternate states for an exact time-zero split; sample thereafter.
+function particleRun(tape,n=4,seed=1,sensor='Noisy'){
+ if(!Number.isInteger(n)||n<2||n%2)throw RangeError('Use an even particle count');
+ const uniform=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+ const rows=[];
+ let cloud=Array.from({length:n},(_,i)=>i%2);
+ for(const sound of tape){
+  const moved=cloud.map(x=>Number(uniform()<fanMotion.Cycling[x][1]));
+  // Integer tenths keep the inverse CDF boundaries identical in both languages.
+  const units=fanLoud[sensor].map(p=>sound==='L'?10*p:10-10*p);
+  const w=moved.map(x=>units[x]),total=w.reduce((a,b)=>a+b,0);
+  const row={cloud,moved,units,w,total,weights:null,weighted:null,ess:null,parents:null,after:null};
+  rows.push(row);
+  if(!total)break;
+  row.weights=w.map(v=>v/total);
+  row.weighted=row.weights.reduce((p,v,i)=>p+v*moved[i],0);
+  row.ess=total**2/w.reduce((s,v)=>s+v*v,0);
+  let sum=0;
+  const ends=w.map(v=>sum+=v);
+  row.parents=moved.map(()=>{
+   const ticket=uniform()*total;
+   let lo=0,hi=n;
+   while(lo<hi){const mid=(lo+hi)>>>1;if(ends[mid]>ticket)hi=mid;else lo=mid+1}
+   return lo;
+  });
+  cloud=row.parents.map(i=>moved[i]);
+  row.after=cloud;
+ }
+ return rows;
+}
+const particleLesson={
+ id:'particles',group:'Decisions',short:'Particle filtering',title:'Did the fan stop, or did we lose it?',instrument:'Replay the same three sounds',formula:'wᵢ ∝ P(eₜ | xᵢ)',
+ intro:'Four guesses about the fan fit on four cards. A minute later every card says Off. The exact filter still gives On a real chance. Which step erased the last On card, and can the next sound bring it back?',
+ pred:['Every card says Off just after motion. The noisy microphone reports Loud. What can weighting and copying alone produce?',['At least one On','Only Off','An equal split'],1,'A likelihood changes how often a card is copied. Only motion can change what is written on it in this filter.'],
+ base:'Keep the same hidden fan: each minute an idle fan starts with probability 0.1 and a running fan stays on with probability 0.7. The noisy microphone hears Loud (L) with probability 0.2 if Off and 0.8 if On. Quiet (Q) is the other outcome. Perfect reports L exactly when On. Start half Off, half On. Each particle is one possible state of this one fan.',
+ experiment:'Slide through LLQ. Compare the exact chance of On with the fraction of cards at each step. The middle estimate uses weights; the last counts equal copies. Each replay starts at minute zero. A seed fixes the random sequence, but changing the count shifts where copying starts in that sequence.',
+ task:'At minute 3, how many different parents supplied the four copies? Reset. Compare 8 with 32 particles at minute 1. Which is closer to exact after copying?</p><p>Reset again. Choose Perfect and LQQ. Advance to minute 2. Why can the exact filter still answer? Try 8 cards, then change only the seed.',
+ heading:'Follow one card through a minute',
+ derivation:`<p>The exact filter keeps a probability for every state. With two states, use it! But imagine tracking a location and velocity on a huge map. If you can simulate motion and score a reading cheaply, you can keep N samples rather than visit every possible destination.</p>
+ <h2>1 · Propagate before listening</h2><p>At time zero, lay out Off, On, Off, On. For each card take a fresh uniform number between zero inclusive and one exclusive. Write On if the number is below 0.1 from Off or below 0.7 from On. Otherwise write Off.</p>
+ <div class="eq">Exact On = ½ × 0.1 + ½ × 0.7 = 0.4<br>Seed 1 draws ≈ 0.2365, 0.3693, 0.5042, 0.7049<br>Moved: Off, On, Off, Off → 1/4 On</div>
+ <p>The fourth draw just missed. We have sampling error even before the first sound. The exact filter sums both routes to On; the cards each took one route.</p>
+ <h2>2 · Observe and weight</h2><p>All four cards hear the same Loud. Ask how likely that sound was under each proposed state. Motion already sampled the prediction, so multiplying by the prior again would count it twice.</p>
+ <div class="eq">wᵢ = P(L | xᵢ) → (0.2, 0.8, 0.2, 0.2)<br>Σ wᵢ = 1.4 &nbsp; · &nbsp; average = 0.35</div>
+ <p>The sum is not a probability. The average estimates the chance of this reading, which the exact filter puts at 0.6 × 0.2 + 0.4 × 0.8 = 0.44.</p>
+ <h2>3 · Normalize across cards</h2><div class="eq">aᵢ = wᵢ / Σ wⱼ → (1, 4, 1, 1) / 7<br>Weighted On = Σ aᵢ 𝟙[xᵢ = On] = 4/7<br>Exact On = 0.4 × 0.8 / 0.44 = 8/11</div>
+ <p>Add the shares of all On cards. Only card 2 qualifies here. Its share gives the weighted estimate before we spend any more random draws.</p>
+ <h2>4 · Resample with replacement</h2><p>Give each card a strip of length aᵢ, end to end in card order. Draw N times on the same strip. Take the first cumulative end strictly above each draw. A card can be picked twice or not at all.</p>
+ <div class="eq">Ends: 1/7, 5/7, 6/7, 1<br>Draws ≈ 0.0505, 0.3695, 0.7748, 0.5562<br>Parents: 1, 2, 3, 2 → 2/4 On</div>
+ <p>Each new card has weight 1/N. Carry these copies forward, not the old weights. Given the moved cards and sound, each draw has chance 4/7 of On. The expected count is N × 4/7, not a quota. Resampling adds noise now but directs future motion toward states that explain the data.</p>
+ <h2>5 · Two ways to lose diversity</h2><p>Weight degeneracy means a few cards own most of the weight. Effective sample size (ESS) measures this concentration before copying.</p>
+ <div class="eq">ESS = 1 / Σ aᵢ² = 49/19 ≈ 2.58</div>
+ <p>One winning card gives ESS 1; equal weights give N even if every card says Off. Sample impoverishment means losing distinct hypotheses or ancestors. At minute three of LLQ, seed 1 with four cards, three moved cards say On. Quiet favors the lone Off. All four draws copy it. Equal weights now conceal a single parent. Later motion can restore a state but not its lost history.</p>
+ <p>With Perfect and LQQ, the first L leaves only On. At minute two all four happen to stay On. Q gives each zero weight. There is no distribution to resample. Exact motion gives Off a 0.3 chance, so Q is possible and On becomes 0%. Stop the sample run rather than invent a posterior. More particles or a proposal informed by the sound can reduce such misses.</p>`,
+ trap:'A seed makes a run repeatable, not representative. With seed 1, first Loud and Noisy, 8 cards give 75% after copying; 32 give 84.375%, farther from 8/11. Compare errors across many independent runs before judging a budget.',
+ code:`from bisect import bisect_right
+from itertools import accumulate
+
+def particles(tape, n=4, seed=1, perfect=False):
+    assert n > 0 and n % 2 == 0
+    def draw():
+        nonlocal seed
+        seed = (1664525*seed + 1013904223) % 2**32
+        return seed / 2**32
+    cards = [0, 1] * (n//2)
+    loud = (0, 10) if perfect else (2, 8)
+    for sound in tape:
+        moved = [int(draw() < (0.1, 0.7)[x]) for x in cards]
+        w = [loud[x] if sound == 'L' else 10-loud[x]
+             for x in moved]
+        ends = list(accumulate(w))
+        total = ends[-1]
+        if not total:
+            yield moved, None, None
+            return
+        share = sum(v*x for v,x in zip(w,moved)) / total
+        # Scale the draw instead of dividing every endpoint.
+        cards = [moved[bisect_right(ends, draw()*total)]
+                 for _ in range(n)]
+        yield moved, share, cards
+
+for row in particles('LLQ'):
+    print(*row)
+for row in particles('LQQ', perfect=True):
+    print(*row)`,
+ codeGuide:'Run in Python 3. Each line shows moved cards (1 means On), weighted On, then equal copies. Weights use tenths. The seed advances once per card for motion, then once per copy. None marks a failed update. Try n=8 on the second tape.',
+ question:'Three particles predict rain and two predict dry. A radar return has likelihood 0.6 for rain and 0.1 for dry. Before resampling, what percent of the normalized weight belongs to rain?',answer:'90',hint:'Add the raw weights in each group before dividing.',why:'Rain receives 3 × 0.6 = 1.8. Dry gets 2 × 0.1 = 0.2. The rain share is 1.8 / 2 = 90%.',transfer:'If resampling returns only dry particles, what can and cannot change at the next motion step?',
+ sources:[B('hmms/particle-filtering','8.4 · Particle Filtering'),B('hmms/particle-filtering','8.4.1 · Particle Filtering Simulation')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='filtering')+1,0,particleLesson);
+extensions.particles=['You can count copies to estimate a probability. You cannot count four copies of the same card as four independent pieces of evidence.',
+ 'A cumulative sum turns weights into boundaries. A zero weight creates a strip of zero width, so even a draw on a boundary must skip it.',
+ '<h3>Why keep both estimates?</h3><p>Imagine freezing the deck just after weighting. If you redid only the copying many times, the average On fraction would approach the weighted fraction of that deck, not necessarily the exact filter. To see the error from the motion step too, start each run from the beginning with fresh randomness. Here a cumulative table and binary search cost O(N log N) per minute with O(N) working space, apart from saved rows.</p>',
+ 'Could ESS be maximal while every card represents the wrong state? Construct a noisy reading and a moved deck that show how.'];
+function particleLab(){
+ const pick=(id,label,options)=>`<label for="${id}">${label}<select id="${id}">${options.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
+ $('#lab').innerHTML=`<div class="line"><b>Fan · probability of On</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${pick('pfTape','Sounds · L loud, Q quiet',['LLQ','LQQ','LLL','LQL','QLL','QLQ','QQL','QQQ'])}${pick('pfMic','Sensor',['Noisy','Perfect'])}${pick('pfN','Particles',[4,8,32,128])}${pick('pfSeed','Seed',[1,3,5])}${range('pfTime','Minute',1,3,1,1)}</div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const clock=$('#pfTime');clock.closest('label').htmlFor=clock.id;
+ const pct=v=>v==null?'—':(100*v).toFixed(2)+'%',sum=a=>a.reduce((u,v)=>u+v,0);
+ function draw(){
+  const t=+clock.value,tape=$('#pfTape').value.slice(0,t),mic=$('#pfMic').value,n=+$('#pfN').value;
+  clock.previousElementSibling.value=t;
+  const exact=fanFilter(tape,mic),rows=particleRun(tape,n,+$('#pfSeed').value,mic);
+  const k=rows.length,r=rows[k-1],f=exact[k-1],on=sum(r.moved),after=r.after?sum(r.after)/n:null;
+  $('#stats').innerHTML=`<strong>${r.total?'Copies '+pct(after):'Zero weight at '+k}</strong><span>Exact at ${t}: ${pct(exact[t-1].post[1])}</span>`;
+  const line=(label,x,y)=>`<tr><th scope="row">${label}</th><td>${pct(x)}</td><td>${pct(y)}</td></tr>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><thead><tr><th>At ${k} · ${tape[k-1]}</th><th>Exact</th><th>Cards</th></tr></thead><tbody>${line('Start On',f.b[1],sum(r.cloud)/n)}${line('Moved On',f.prior[1],on/n)}${line('P(sound)',f.z,r.total/(10*n))}${line('Weighted On',f.post[1],r.weighted)}${line('Copied On',null,after)}</tbody></table>`;
+  const [a,b]=r.units,counts=`Off: ${n-on} × ${a/10} · On: ${on} × ${b/10} · sum ${r.total/10}`;
+  const deck=x=>x.map(v=>v?'On':'Off').join(' · ');
+  $('#trace').innerHTML=counts+'<br>'+(n<=8?'Moved: '+deck(r.moved)+'<br>':'')+(r.total?
+   (n<=8?`Normalized: (${r.w.join(', ')}) / ${r.total}<br>`:'')+
+   `On share: ${on*b}/${r.total} · ESS ${r.ess.toFixed(2)} of ${n}<br>`+
+   (n<=8?`Parent IDs: ${r.parents.map(i=>i+1).join(', ')}<br>Copies: ${deck(r.after)}<br>`:'')+
+   `Distinct parents: ${new Set(r.parents).size} · On copies: ${sum(r.after)}/${n}<br>`+
+   `Absolute error after copying: ${Math.abs(100*(after-f.post[1])).toFixed(2)} points. One run only.`:
+   `No estimate. Cannot normalize or copy. The particles missed a possible state. Exact P(${tape[k-1]} at ${k} | past) = ${pct(f.z)}. Stopped at ${k}. Try another seed or count.`);
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{for(const e of $('#controls').querySelectorAll('select'))e.selectedIndex=0;clock.value=1;draw()};draw();
+}
+// Five groups of 100 equally likely nights. Keep comparisons exact, even at indifference.
+function frostPlan(accuracy,cents){
+ if(!Number.isInteger(accuracy)||accuracy<50||accuracy>100||!Number.isInteger(cents)||cents<0)throw RangeError('Use a whole percent and nonnegative cents');
+ function decide(signal,frost,mild){
+  const count=frost+mild,cover=-2*count,leave=-11*frost;
+  return {signal,mass:count/500,p:frost/count,leave:leave/count,cover:-2,action:cover>=leave?'Cover':'Leave',tie:cover===leave,total:Math.max(cover,leave)};
+ }
+ const prior=decide('Now',200,300),alarm=decide('Alarm',2*accuracy,3*(100-accuracy)),clear=decide('Clear',200-2*accuracy,3*accuracy);
+ const gross=alarm.total+clear.total,gain=gross-prior.total,net=gain-5*cents;
+ const perfect=decide('Frost',200,0).total+decide('Mild',0,300).total;
+ return {prior,alarm,clear,free:gross/500,paid:(gross-5*cents)/500,evsi:gain/500,evpi:(perfect-prior.total)/500,net:net/500,choice:net>0?'Buy':net<0?'Skip':'Indifferent'};
+}
+const voiLesson={
+ id:'voi',group:'Decisions',short:'Value of information',title:'Would you pay for a frost warning?',instrument:'Price one reading',formula:'EVSI = E[max EU] − MEU now',
+ intro:'The forecast says a mild night is more likely. You cover the seedlings anyway. A neighbor offers a sensor reading before sunset. What would you have to do differently for that reading to be worth anything?',
+ pred:['The sensor changes your probability of frost, but you would cover after either report. How much is the free reading worth for this choice?',['More than zero','Zero','Less than zero'],1,'The same action in every branch gives exactly the same payoff on every night. Your beliefs can change without changing your plan.'],
+ base:'Frost has probability 0.40. Cover costs 2 points and prevents all damage. Leave the bed bare and lose 11 points in frost, nothing on a mild night. Higher utility is better. A sensor of accuracy q says Alarm on a fraction q of frosty nights and Clear on a fraction q of mild nights. Pay once before hearing it, or act now.',
+ experiment:'Read across each row: chance of this report, chance of frost given it, then the best action. Now is the alternative to buying, not a third report. The fee is in utility points. A tied action defaults to Cover.',
+ task:'Set the fee to zero. Compare 70%, 75% and 76%. Which report first saves work? At 90%, try fees of 0.71, 0.72 and 0.73. Which decision changes and which two stay fixed? Finally try a perfect reading at 1.30.',
+ heading:'Work backward from sunset',
+ derivation:`<p>Inference gave us a distribution. A decision network adds a choice and a score. Draw chance nodes as circles, decisions as boxes and utility as a diamond.</p>
+ <div class="eq">○ Frost → ○ Report → □ Cover or leave<br>○ Frost → ◇ Utility ← □ Cover or leave</div>
+ <p>Frost influences what the sensor reports. The arrow into the action means you get to see the report before acting, not that it dictates your hand. The earlier Buy decision opens that information channel and subtracts a fee from utility. If you skip, hide the report. Neither choice changes the weather.</p>
+ <h2>1 · A prediction is not a choice</h2><p>With equal penalties for wrong guesses, predict Mild: 60% beats 40%. Protecting a bed has different stakes. For each action a, multiply each possible utility by the chance of that state x given current evidence e, then add.</p>
+ <div class="eq">EU(a | e) = Σₓ P(x | e) U(a,x)<br>EU(Cover) = −2<br>EU(Leave) = −11p + 0(1 − p)</div>
+ <p>Here p is the chance of frost. Cover when −2 ≥ −11p, or p ≥ 2/11 ≈ 18.18%. At 40%, compare −2 with −4.40. The best action is Cover; its value, the maximum expected utility V₀, is −2. One is a verb and the other a number.</p>
+ <h2>2 · Write a policy before the phone rings</h2><p>At q = 0.90, first compute joint probabilities. Add across weather states to get the probability of each report. Divide the frost mass by that sum to reverse the conditioning.</p>
+ <div class="eq">Alarm: 0.4 × 0.9 + 0.6 × 0.1 = 0.42<br>P(Frost | Alarm) = 0.36/0.42 = 6/7<br>Clear: 0.4 × 0.1 + 0.6 × 0.9 = 0.58<br>P(Frost | Clear) = 0.04/0.58 = 2/29</div>
+ <p>Leave scores −66/7 after Alarm and −22/29 after Clear. Compare each to −2. Our policy, a map from observations to actions, says Cover after Alarm and Leave after Clear. Even with this optimal policy, a clear report can cost us the crop.</p>
+ <h2>3 · Price the option to adapt</h2><p>Before buying we cannot pick the report. For any policy π, average its conditional scores over reports y. Each branch can choose its own action, so maximizing over policies gives a separate maximum inside the sum.</p>
+ <div class="eq">V(π) = Σᵧ P(y) EU(π(y) | y)<br>Vₛ = Σᵧ P(y) maxₐ EU(a | y)<br>= 0.42(−2) + 0.58(−22/29) = −1.28<br>EVSI = Vₛ − V₀ = 0.72</div>
+ <p>That difference is the expected value of sample information. Putting the maximum outside the average commits to one action before seeing the signal. By total probability that gives exactly V₀. It also explains why free information cannot hurt in expectation: ignoring it remains a feasible policy.</p>
+ <p>Subtract a fixed fee c once. Buy if Vₛ − c exceeds V₀, skip if it falls short, and either is optimal at equality. With a 0.50 fee the gain is 0.22. Once paid, the fee is sunk: it cancels in the comparison at sunset.</p>
+ <h2>4 · Check the answer without Bayes</h2><p>For q from ½ to 1, Alarm only makes frost more likely, so keep covering then. What if we stop covering on Clear? On mild, clear nights we save 2. On frosty, clear nights we lose 9 more than if we had covered.</p>
+ <div class="eq">Gain = 2(0.6q) − 9[0.4(1 − q)]<br>EVSI = max(0, 4.8q − 3.6)</div>
+ <p>Keep the old plan if the switch loses points. The switch breaks even at q = 0.75. A 70% sensor changes both beliefs but earns nothing. This calculation uses joint outcomes directly and checks the lab independently.</p>
+ <h2>5 · What if we knew the weather?</h2><div class="eq">V* = Σₓ P(x) maxₐ U(a,x)<br>= 0.4(−2) + 0.6(0) = −0.80<br>EVPI = V* − V₀ = 1.20</div>
+ <p>No report can beat the best action for each actual state. Averaging gives 0 ≤ EVSI ≤ EVPI. A perfect sensor reaches the bound, yet at 1.30 we decline. These comparisons assume the reading itself has no other benefit or harm and leaves time to act.</p>`,
+ trap:'Knowing exactly what the sensor says is not knowing exactly what the weather will be. In CS188 terms we observe the report variable perfectly. Here EVPI refers to revealing the hidden weather itself.',
+ code:`from fractions import Fraction as F
+
+def plan(accuracy, cents):
+    q = F(accuracy, 100)
+    prior = (F(2, 5), F(3, 5))  # frost, mild
+    payoff = {'Cover': (-2, -2), 'Leave': (-11, 0)}
+    def best(weights):
+        scores = {a: sum(p*u for p,u in zip(weights, row))
+                  for a,row in payoff.items()}
+        action = max(scores, key=scores.get)
+        return action, scores[action]
+    now, baseline = best(prior)
+    policy = {}
+    value = 0
+    for report, likelihood in [('Alarm', (q, 1-q)), ('Clear', (1-q, q))]:
+        joint = [p*l for p,l in zip(prior, likelihood)]
+        mass = sum(joint)
+        policy[report], score = best([j/mass for j in joint])
+        value += mass * score
+    perfect = sum(p*max(row[i] for row in payoff.values())
+                  for i,p in enumerate(prior))
+    gain = value - baseline
+    net = gain - F(cents, 100)
+    choice = 'Buy' if net > 0 else 'Skip' if net < 0 else 'Indifferent'
+    return now, policy, float(gain), float(perfect-baseline), float(net), choice
+
+for accuracy in (70, 90, 100):
+    print(accuracy, plan(accuracy, 50))`,
+ codeGuide:'Run with Python 3.8 or newer. Each line gives accuracy, action now, policy if informed, EVSI, EVPI, net gain and purchase decision. Fractions keep ties exact until printing. Try plan(90, 72): the fee input counts hundredths of a point.',
+ question:'A gallery can move a print indoors for 4 points or leave it outside and lose 10 points only if it rains. At what rain probability, in percent, do the actions tie?',answer:'40',hint:'Write both expected losses in terms of the chance of rain.',why:'Moving costs 4 for sure. Leaving costs 10p on average. Equality requires p = 4/10 = 40%.',transfer:'If a forecast arrives only after the doors lock, what is its value for this decision?',
+ sources:[B('vpis/decision-networks','7.2 · Decision Networks'),B('vpis/vpi','7.3 · The Value of Perfect Information')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='particles')+1,0,voiLesson);
+extensions.voi=['A better estimate matters here only when you can use it to improve the payoff of an action.',
+ 'On 100 nights at 90% accuracy, expect 36 true alarms and 6 false ones. Of the 42 alarms, what share warn of real frost?',
+ '<h3>Why not average the two posteriors equally?</h3><p>Draw 42 alarm nights in one column and 58 clear nights in another. You should recover 40 frosty nights across both columns: 42 × 6/7 + 58 × 2/29 = 40. Giving each column half the weight silently changes how often each report arrives. Use the same column sizes when averaging the payoffs from your policy.</p>',
+ 'Could a free report lower your realized utility on one night while improving expected utility? Describe the state, report and action.'];
+function voiLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Seedling bed · points</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${range('viQ','Accuracy',50,100,1,90)}${range('viFee','Fee',0,1.5,0.01,0.5)}</div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const q=$('#viQ'),fee=$('#viFee'),pct=x=>+(100*x).toFixed(2)+'%',num=x=>x.toFixed(3).replace(/(\.\d\d)0$/,'$1');
+ for(const el of [q,fee])el.closest('label').htmlFor=el.id;
+ function draw(){
+  const a=+q.value,r=frostPlan(a,Math.round(+fee.value*100));
+  q.previousElementSibling.value=a+'%';fee.previousElementSibling.value=num(+fee.value);
+  $('#stats').innerHTML=`<strong>${r.choice}</strong><span>EVSI ${num(r.evsi)} · Net ${num(r.net)}</span>`;
+  const row=b=>`<tr><th scope="row">${b.signal}</th><td>${pct(b.mass)}</td><td>${pct(b.p)}</td><td>${b.action}${b.tie?'*':''}</td></tr>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><thead><tr><th>Report</th><th>Chance</th><th>Frost</th><th>Act</th></tr></thead><tbody>${[r.prior,r.alarm,r.clear].map(row).join('')}</tbody></table>
+  <svg viewBox="0 0 300 98" width="100%" role="img" aria-label="Free information value stays zero through 75% accuracy, then rises to 1.20. Dot: current value. Dashed line: fee.">
+   <path d="M16 70H284 M150 10V70" fill="none" stroke="currentColor" opacity=".25"/>
+   <path d="M16 70H150L284 22" fill="none" stroke="var(--teal)" stroke-width="3"/>
+   <path d="M16 ${70-40*fee.value}H284" stroke="var(--hot)" stroke-width="2" stroke-dasharray="5 4"/>
+   <circle cx="${16+(a-50)*5.36}" cy="${70-40*r.evsi}" r="4" fill="var(--teal)" stroke="var(--paper)"/>
+   <g fill="currentColor" font-size="11"><text x="16" y="90">50%</text><text x="150" y="90" text-anchor="middle">75% · switch</text><text x="284" y="90" text-anchor="end">100%</text></g>
+  </svg><div style="text-align:center">● EVSI &nbsp; ┄ Fee · ${num(+fee.value)}</div>`;
+  const oracle=Math.max(0,48*a-3600)/1000;
+  $('#trace').innerHTML=`${r.clear.tie?'* Clear: both actions tie.<br>':''}Cover: −2 always. Leave:<br>Now ${num(r.prior.leave)} · Alarm ${num(r.alarm.leave)} · Clear ${num(r.clear.leave)}<br>Expected utility · Now −2.00<br>Free ${num(r.free)} · Paid ${num(r.paid)}<br>Perfect −0.80 · EVPI ${num(r.evpi)}<br>Direct savings check: ${oracle.toFixed(3)}<br>${r.clear.action==='Cover'?'No gain: cover either way.':'Clear saves work but risks damage.'}`;
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{q.value=90;fee.value=0.5;draw()};draw();
+}
+
 const $=s=>document.querySelector(s),fmt=n=>typeof n==='number'?String(+n.toFixed(5)).replace('-','−'):n;
 const teal='var(--teal)',hot='var(--hot)',muted='var(--muted)',grid='var(--line)';
 function line(x,y,u,v,c=grid,w=1,extra=''){return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${w}" ${extra}/>`}
@@ -2608,6 +3240,12 @@ const examples={
   "expectimax": "5 int Archive 9 5\n5 isqrt Archive 3 7/5\n10 int Archive 9 9\n10 isqrt Archive 3 9/5\n20 int Field 17 17\n20 isqrt Archive 3 13/5\n25 int Field 21 21\n25 isqrt Archive 3 3\n26 int Field 109/5 109/5\n26 isqrt Field 77/25 77/25\nRival Archive 9 1",
   "mdp": "1 Sell 4.0 6.0\n2 Sell 4.0 10.8\n3 Start 5.92 14.64\n4 Start 8.224 17.712",
   "qLearning": "Cash 4.0 2.0\nWalk -1.0 -0.5\nPick 12.0 6.0\nWalk 3.5 1.5\nPack 6.0 3.0\nWalk 3.5 2.5\nPick 0.0 3.0\nWalk 1.25 1.875",
+  "bayesNet": "None 1 1/5\n1 None 1/2\n1 1 1/5\n0 1 None",
+  "elimination": "ABH [(4, 2), (4, 2), (4, 2)] 2/3\nAHB [(4, 2), (8, 4), (4, 2)] 2/3\nHAB [(16, 8), (8, 4), (4, 2)] 2/3",
+  "sampling": "0.8 0 None 0.8 47.0588\n0.6202 0 None 0.5594 3.164\n0.8 34 0.7941 0.7792 46.1401",
+  "filtering": "2/5 11/25 8/11\n59/110 287/550 236/287\n1703/2870 6371/14350 1703/6371\n1/2 1/2 1\n1 0 None",
+  "particles": "[0, 1, 0, 0] 0.5714285714285714 [0, 1, 0, 1]\n[1, 1, 0, 1] 0.9230769230769231 [1, 1, 1, 1]\n[0, 1, 1, 1] 0.42857142857142855 [0, 0, 0, 0]\n[0, 1, 0, 0] 1.0 [1, 1, 1, 1]\n[1, 1, 1, 1] None None",
+  "voi": "70 ('Cover', {'Alarm': 'Cover', 'Clear': 'Cover'}, 0.0, 1.2, -0.5, 'Skip')\n90 ('Cover', {'Alarm': 'Cover', 'Clear': 'Leave'}, 0.72, 1.2, 0.22, 'Buy')\n100 ('Cover', {'Alarm': 'Cover', 'Clear': 'Leave'}, 1.2, 1.2, 0.7, 'Buy')",
   "ridge": "1 4\n2 1\n6 1",
   "training": "3.0",
   "dispatch": "[0, 0, 0, 0, 0, 0]\n[0, 0, 1, 2, 0, 0]"
@@ -2727,6 +3365,27 @@ const challenges={
  qLearning:[
   ['A delivery estimate is 8. The final drop incurs a penalty of 4 (reward −4), ending the episode. Tomorrow’s starting state has value 20. With α = 0.25 and γ = 0.9, what is the updated estimate?',5,'Does the next episode count as a continuation?','The terminal target is −4. Ignore tomorrow. Move a quarter of the way from 8 to −4: 8 − 3 = 5.'],
   ['A vendor starts with Q(Stall, Sell) = 2. Two separate sales end their episodes with noisy rewards 18 then 2. With constant α = 0.5, what is the estimate after both sales?',6,'Use the first update as the starting point for the second.','Halfway from 2 to 18 is 10. Halfway from 10 to 2 is 6. The last reward has more weight than the first.']],
+ bayesNet:[
+  ['Two independent fair switches X and Y feed a buzzer. For XY = 00, 01, 10, 11 its chances of sounding are 10%, 20%, 30%, 40%. It sounds. What percent chance is X on? Enter the number only.',70,'Give each pair the same initial weight. Which two sounding rows include X?','Of 100 equal shares per pair, 10 + 20 + 30 + 40 sound. X is on for the last 30 + 40 of those 100 shares: 70%.'],
+  ['Dust occurs on 40% of days, independently of fog. On foggy days a sensor flashes 75% of the time with dust and 50% without it. Today is foggy and there was no flash. What percent chance is there dust? Enter the number only.',25,'Work within foggy days. Use the complements of the two flash rates.','Of 100 foggy shares, 40 have dust. No flash keeps 10 dusty shares and 30 clean ones. Dust accounts for 10/40 = 25%.']],
+ elimination:[
+  ['A timetable has factors f(T,R), g(R,S), h(R,D), k(S). T has 3 values, R has 4, S has 2, and D is observed. Restrict D, then eliminate R first. How many cells are in the joined table just before summing?',24,'Take the union of the axes of factors containing R. Count R once and omit the fixed axis.','The inputs use TR, RS and R. The product on TRS has 3 × 4 × 2 = 24 cells. Only after summing does it shrink to six.'],
+  ['A fair coin selects machine A or B. Their chances of high heat are 0.8 and 0.2. A lamp lights with probability 0.75 at high heat and 0.25 otherwise, regardless of machine. It lights. Sum away heat. What percent chance was A selected?',65,'For each machine combine both heat paths, then use the equal priors and normalize.','A gives 0.8 × 0.75 + 0.2 × 0.25 = 0.65. B gives 0.35. The masses are 0.325 and 0.175. Divide the first by 0.5 to get 65%.']],
+ voi:[
+  ['A shipment has a 30% chance of delay. A delay costs 20 points; paying 5 to expedite prevents it. An alert occurs 40% of the time. Delay risk is 60% after an alert, 10% otherwise. You can buy this report for 0.80 before deciding. What is the net gain in points over acting now?',1,'Compare the cheaper action now with the cheaper action for each report. Include the fee once.','Expedite now costs 5 versus 6. After an alert expedite for 5; otherwise accept expected loss 2. The report plan costs 0.4 × 5 + 0.6 × 2 + 0.80 = 4. Net gain: 1.'],
+  ['A stall can bake one extra batch or stop for zero extra profit. Baking gains 24 points if demand is high (25% chance) and loses 4 otherwise. How many points is knowing demand perfectly before baking worth, relative to the best uninformed plan?',3,'Find the better fixed plan first. Then let the plan depend on actual demand.','Bake now: 0.25 × 24 − 0.75 × 4 = 3 beats zero. With perfect knowledge bake only on high days for 6 on average. EVPI is 6 − 3 = 3, not 6.']
+ ],
+ particles:[
+  ['A tracker proposes two east and two west positions. A ping has likelihood 0.6 in the east and 0.2 in the west. If you make 12 independent copies with replacement proportional to weight, how many east copies do you expect?',9,'Find the combined east share and multiply by the number of draws.','East gets 1.2 of 1.6. Each copy has chance 0.75 of east. The mean count is 12 × 0.75 = 9, not a guaranteed result.'],
+  ['Three particle locations A, B, C have weights 1, 2, 1 in that order. Resample using draws 0.10, 0.25, 0.70, 0.75, 0.95. Choose the first normalized cumulative end strictly above the draw. How many copies of B result?',2,'Which endpoint belongs to the next strip?','The ends are 0.25, 0.75 and 1. B gets draws at least 0.25 but below 0.75. Only 0.25 and 0.70 count.']
+ ],
+ filtering:[
+  ['A bus is late with probability 0.25 now. At the next stop it is late with probability 0.7 if late now and 0.1 otherwise. A red signal there occurs with probability 0.9 if late and 0.1 if on time. Given red, what percent chance is it late at that stop?',75,'Predict lateness first. Then compare the two ways to see red.','The prediction is 0.25 × 0.7 + 0.75 × 0.1 = 0.25. Red masses are 0.225 and 0.075. The late share is 0.225 / 0.3.'],
+  ['A field has a 60% chance of being wet Monday. Each day a wet field stays wet with probability 0.7 and a dry one becomes wet with probability 0.2. A negative probe reading Tuesday has probability 0.2 if wet and 0.8 if dry. Given that negative, what percent chance is it wet Wednesday before any new reading?',30,'Predict Tuesday, update on the negative, then move forward once without observing.','Tuesday starts at 0.6 × 0.7 + 0.4 × 0.2 = 0.5. The negative gives wet share 0.1 / (0.1 + 0.4) = 0.2. Wednesday is 0.2 × 0.7 + 0.8 × 0.2 = 0.3.']
+ ],
+ sampling:[
+  ['Three simulated parcels follow routes North, South, North. Given the route, two observed scans are independent. Their likelihoods are 0.3 and 0.5 for North, 0.8 and 0.25 for South. By likelihood weighting, what percent of the weight is North?',60,'Multiply within each parcel, then add the weights by route.','North gets 2 × 0.15 = 0.30. South gets 0.20. Divide 0.30 by 0.50. The route frequencies already reflect the prior.'],
+  ['Four simulated orchards have observation weights 0.9, 0.3, 0.3, 0.3. What is their effective sample size using the weight concentration formula?',3,'Divide all weights by 0.3 first. Scaling cannot affect the answer.','The scaled weights sum to 6 and their squares sum to 12. ESS = 36 / 12 = 3, not a promise of three independent posterior draws.']],
  ridge:[
   ['On a line with losses 9, 3, 11, 6, 1, start at loss 3. What smallest single-step uphill allowance lets you reach loss 1 by neighbor moves?',8,'Find the unavoidable upward difference.','The only route crosses 3 to 11, an increase of 8.'],
   ['On a line with losses 8, 5, 7, 2, 0, start at the left end. How much excess loss remains after strict downhill neighbor search stops, compared with the global best?',5,'Locate the first valley, then compare heights.','Search stops at 5. The global minimum is 0.']],
@@ -3176,6 +3835,12 @@ function mountLab(l,i,d){
  else if(l.id==='expectimax')expectimaxLab();
  else if(l.id==='mdp')mdpLab();
  else if(l.id==='qLearning')qLab();
+ else if(l.id==='bayesNet')netLab();
+ else if(l.id==='elimination')veLab();
+ else if(l.id==='sampling')echoLab();
+ else if(l.id==='filtering')fanLab();
+ else if(l.id==='particles')particleLab();
+ else if(l.id==='voi')voiLab();
  else if(l.id==='partials')partialLab();
   else if(l.id==='reverse'||l.id==='neuron')neuralLab(l);
  else if(l.id==='xor')xorLab(l);
