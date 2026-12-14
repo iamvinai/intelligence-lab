@@ -92,6 +92,12 @@ main{flex:1;min-width:0;padding:0 clamp(26px,4.25vw,86px) 52px}.sheet{max-width:
 .ntStrip{position:relative;display:flex;margin:16px 0 12px;text-align:center;background:var(--paper);line-height:30px;border-radius:5px}
 .ntStrip span:nth-child(2){background:var(--teal);color:var(--paper)}
 .ntStrip em{position:absolute;top:-5px;bottom:-5px;border-left:3px solid var(--hot);transform:translateX(-50%)}
+#graph.worlds{max-height:none;font:13px/1.35 var(--mono);margin-bottom:10px}
+.worlds caption{text-align:left;margin-bottom:5px}
+.worlds .mdpTable :is(th,td){padding:3px 2px;text-align:center}
+.worlds tr.out{color:var(--muted)}.worlds tr.yes{color:var(--teal)}.worlds tr.no{color:var(--hot)}
+.worlds tr[aria-current=true]{background:var(--paper);outline:1px solid currentColor;outline-offset:-1px;font-weight:bold}
+#controls :is(#lgRule,#lgFacts,#lgQuery){width:9em}
 </style></head><body>
 <header><div class="brand"><button id="menu" aria-label="Lesson index" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 22 22" width="21" height="21"><rect x="2" y="3" width="18" height="16" rx="3"/><path d="M8 3v16"/></svg></button><svg aria-hidden="true" width="31" height="31" viewBox="0 0 36 36"><g fill="none" stroke="var(--teal)" stroke-width="3.4" stroke-linecap="round" transform="rotate(33 18 18)"><path d="M6 15v10M12 8v21M18 4v28M24 7v21M30 11v10"/></g></svg>Intelligence Lab</div><span id="crumb"></span><div class="tools"><button id="notes" aria-label="Notebook"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M12 8h4m-4 4h3"/></svg><span>Notebook</span></button><button id="theme" aria-label="Switch appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button></div></header>
 <div id="warning" role="status"></div><div id="page"><nav id="nav" aria-label="Lesson index"></nav><main><div class="sheet"><div id="depth" role="group" aria-label="Depth in this lesson"></div><div id="spread"><article id="lead"></article><aside id="lab" aria-label="Experiment"></aside><article id="read"></article></div><footer></footer></div></main></div>
@@ -2352,6 +2358,100 @@ function qLab(){
  $('#controls').oninput=draw;$('#reset').onclick=()=>{step.value=1;rate.value=50;draw()};draw();
 }
 
+// A = a + uB, B = b + vA. Keep a common integer denominator for exact ties.
+function policyTrace(start='SS',percent=60){
+ if(typeof start!=='string'||!/^([SR]){2}$/.test(start)||!Number.isInteger(percent)||percent<0||percent>95)throw RangeError('Invalid policy or discount');
+ const rows=[];
+ for(let policy=start;;){
+  const p=policy[0]==='R',q=policy[1]==='R';
+  const a=p?0:4,b=q?6:4,u=p?percent:0,v=q?percent:0;
+  const den=10000-u*v,A=10000*a+100*u*b,B=10000*b+100*v*a;
+  const stop=4*den,run=[percent*(B/100),6*den+percent*(A/100)];
+  const next=run.map((x,i)=>x===stop?policy[i]:x>stop?'R':'S').join('');
+  rows.push({policy,a,b,u:u/100,v:v/100,values:[A/den,B/den],stop:stop/den,run:run.map(x=>x/den),ties:run.map(x=>x===stop),next});
+  if(next===policy)return rows;
+  policy=next;
+ }
+}
+const policyLesson={
+ id:'policyIteration',group:'Decisions',short:'Policy iteration',title:'Should the empty shuttle run?',instrument:'Rewrite the timetable',formula:'Evaluate π → improve π → repeat',
+ intro:'A shuttle runs empty from A to B. Only the return trip earns a fare. The current timetable retires the shuttle at either station. If we change the rule at B, can a trip that pays nothing suddenly become worthwhile?',
+ pred:['Retiring pays 4 once. Running pays 0 from A or 6 from B and swaps stations. At γ = 0.6, try one trip, then obey the old rule. Where should we switch to Run?',['Both stations','Only B','Neither'],1,'From A, one empty trip followed by retirement buys only 0.6 × 4. From B you collect 6 before the same retirement. Both comparisons must use the old timetable.'],
+ base:'Each action takes one turn. Stop (S) pays 4 and leads to Done. Run (R) takes A → B for 0 or B → A for 6, always with probability one. Done has no actions and value zero. There is no deadline. Discount each successive reward by another factor γ.',
+ experiment:'Read the two letters in station order A, B. SR means Stop at A and Run at B on every visit. Choose a starting policy and discount. In each round, first solve for the two values. Then compare both first actions using those same values. Keep the current letter on a tie.',
+ task:'Begin at SS and γ = 0.60. Why does A wait a round to switch? Compare the price of trying Run once with the value of committing to RR. Now try SR and RR at 0.50. Which policy survives in each case? Move one tick either side to break the tie.',
+ heading:'Price a promise before rewriting it',
+ derivation:`<p>A policy π tells us what to do at each station. Here it is stationary: even on the hundredth visit we use the same letter. We seek a rule that maximizes the discounted return from <em>each</em> starting station, not just from A.</p>
+ <h2>1 · Evaluate without shopping around</h2>
+ <p>Let A and B also denote the values under the current rule. Split the return into the next reward and the discounted stream after it. Stop pays on entry to Done, so its entire return is 4 + γ × 0. There is no third letter.</p>
+ <div class="eq">A = 4 if S, or γB if R<br>B = 4 if S, or 6 + γA if R</div>
+ <p>Pick one equation per station using π, not a maximum. In general, with expected rewards rπ and transition matrix Pπ among nonterminal states, Vπ = rπ + γPπ Vπ. Rearranging gives (I − γPπ)Vπ = rπ. Here we can solve by substitution.</p>
+ <div class="eq">A = a + uB, B = b + vA<br>A = a + ub + uvA<br>A = (a + ub)/(1 − uv)<br>B = (b + va)/(1 − uv)</div>
+ <p>The intercept is the immediate reward. Each coefficient is γ for Run and zero for Stop. Since 0 ≤ γ &lt; 1, uv ≤ γ² &lt; 1. This prices even a trip that repeats forever.</p>
+ <h2>2 · Try one exception</h2>
+ <p>Qπ(s, action) means take that action once, then follow π. Compute all scores before changing any letter. At γ = 0.6, SS gives (4, 4).</p>
+ <div class="eq">A: Run 0 + 0.6 × 4 = 2.4 vs Stop 4<br>B: Run 6 + 0.6 × 4 = 8.4 vs Stop 4</div>
+ <p>Only B changes. Evaluating SR gives A = 4 and B = 6 + 0.6 × 4 = 8.4. Now trying Run at A gives 5.04. That beats 4. B still prefers Run. The new rule is RR.</p>
+ <div class="eq">A = 0.6(6 + 0.6A) = 3.6 + 0.36A<br>A = 5.625, B = 9.375</div>
+ <p>Why not 5.04? That price assumed retirement on returning to A. RR pays for every future circuit. Comparing again changes neither letter. Only now do we stop iterating.</p>
+ <h2>3 · Why stability certifies optimality</h2>
+ <p>Write Tπ for one reward-plus-discounted-continuation update under π, and T for the update taking the best action per state. For the improved rule μ:</p>
+ <div class="eq">Tμ Vπ = T Vπ ≥ Tπ Vπ = Vπ</div>
+ <p>Nonnegative transition weights preserve this inequality on repeated μ updates. The largest absolute error after each update is at most γ times the previous error, so they converge to Vμ. A strict gain stays strict in at least one state. Keeping the incumbent on equality prevents sideways changes. With four policies we cannot revisit one after a strict gain.</p>
+ <p>When nothing changes, Vπ = T Vπ. Taking a maximum also cannot amplify the largest error before discounting. Hence T has a unique fixed point, the optimal value. The rule need not be unique: at γ = 0.5 both SR and RR give (4, 8).</p>
+ <h2>4 · Compare one value sweep</h2>
+ <p>Value iteration updates estimates directly: Vₖ₊₁ = T Vₖ. From zero its first sweep gives (4, 6), not the (4, 4) of evaluating SS. At 0.6 the second sweep gives (4, 8.4). The greedy letters stayed SR for both sweeps, yet RR will win. Policy iteration spends a linear solve per round so that its stability test uses the actual infinite return. Both methods use a known model, unlike learning from sampled trips.</p>`,
+ trap:'Do not feed B’s proposed action into A’s comparison in the same round. That would give A credit for a timetable you have not evaluated. Also, stopping the algorithm means the policy is stable, not that the shuttle retires.',
+ code:`from fractions import Fraction as F
+
+def iterate(pi, percent):
+    g = F(percent, 100)
+    assert 0 <= g < 1 and pi in ('SS', 'SR', 'RS', 'RR')
+    while True:
+        a, u = (0, g) if pi[0] == 'R' else (4, F(0))
+        b, v = (6, g) if pi[1] == 'R' else (4, F(0))
+        A = (a + u*b) / (1 - u*v)
+        B = b + v*A
+        run = (g*B, 6 + g*A)
+        new = ''.join(old if x == 4 else 'R' if x > 4 else 'S'
+                      for old, x in zip(pi, run))
+        yield pi, A, B, run, new
+        if new == pi:
+            return
+        pi = new
+
+for pi, A, B, run, new in iterate('SS', 60):
+    print(pi, A, B, 'Run:', *run, '->', new)`,
+ codeGuide:'Each line prints the old letters, their exact values, the two Run scores and the proposed letters. Stop always scores 4. Change the call to SR and then RR at 50 percent. Fractions keep a true tie distinct from a small gain.',
+ question:'A kiosk policy keeps earning 3 each turn and returns to the same state. At γ = 0.5, what value does evaluation give, even if closing now would pay 9 once?',answer:'6',hint:'Follow the current rule after the first payment.',why:'V = 3 + 0.5V gives 6. Improvement, a separate step, would choose 9.',transfer:'What would a single maximizing sweep from zero have reported instead?',
+ sources:[B('mdp/policies-iteration','4.4 · Policy Iteration'),B('mdp/value-iteration','4.3 · Value Iteration')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='mdp')+1,0,policyLesson);
+extensions.policyIteration=['Read the timetable as a promise. First price keeping it forever. Only then try breaking it for one trip.',
+ 'Write two boxes for the stations. Put the current instruction above each. Replace a trip by its fare plus the discounted value in the other box. Which box can you solve first if either says Stop?',
+ '<h3>Can an unreachable station matter?</h3><p>Under SS, a shuttle starting at A never sees B. Nevertheless, evaluating B tells us what would happen if we started there. Improving that instruction creates the possibility of a profitable detour from A in the next round. Ignoring every state outside the current route would leave the empty trip looking worthless forever.</p>',
+ 'How can two different timetables both be optimal, and why would switching on every tie make the stopping test unreliable?'];
+function policyLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Shuttle · A / B</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls"><label>Initial policy<select id="piStart">${['SS','SR','RS','RR'].map(x=>`<option>${x}</option>`).join('')}</select></label>
+ <label for="piG">Discount γ<output></output><input type="range" id="piG" min="0" max="95" step="5" value="60"></label></div>
+ <div class="line"><button class="quiet" id="piBack">Previous</button><button id="piNext">Next round</button></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const start=$('#piStart'),gamma=$('#piG'),back=$('#piBack'),next=$('#piNext');let i=0;
+ function draw(){
+  const rows=policyTrace(start.value,+gamma.value),r=rows[i],done=r.policy===r.next,fmt=x=>String(+x.toFixed(3));
+  gamma.previousElementSibling.value=(+gamma.value/100).toFixed(2);
+  back.disabled=i===0;next.disabled=done;
+  $('#stats').innerHTML=`<strong>Round ${i+1} · ${r.policy}</strong><span>${done?'Stable · optimal':'Next: '+r.next}</span>`;
+  const eq=(s,k,c,t)=>`${s} = ${k}${c?' + '+c+' × '+t:''}`;
+  $('#graph').innerHTML=`<b>1 · Evaluate ${r.policy}</b><br>${eq('A',r.a,r.u,'B')} → ${fmt(r.values[0])}<br>${eq('B',r.b,r.v,'A')} → ${fmt(r.values[1])}<br>Done = 0 · no action<hr><b>2 · Improve together</b>
+  <table class="mdpTable"><thead><tr><th>At</th><th>Vπ</th><th>Stop</th><th>Run</th><th>Next</th></tr></thead><tbody>${['A','B'].map((s,j)=>`<tr class="${r.policy[j]!==r.next[j]?'mdpCurrent':''}"><th scope="row">${s}</th><td>${fmt(r.values[j])}</td><td>${r.stop}</td><td>${fmt(r.run[j])}</td><td>${r.next[j]}</td></tr>`).join('')}</tbody></table>`;
+  $('#trace').innerHTML=`Run A → B: 0 + γ × ${fmt(r.values[1])} ≈ ${fmt(r.run[0])}<br>Run B → A: 6 + γ × ${fmt(r.values[0])} ≈ ${fmt(r.run[1])}<br>Stop: 4 once → Done.<br><b>${rows.slice(0,i+1).map(x=>x.policy).join(' → ')}</b> · ${r.ties[0]?'Tie at A: keep '+r.policy[0]:done?'No switches':'Switch '+['A','B'].filter((s,j)=>r.policy[j]!==r.next[j]).join(' and ')}<br>Rounded to 3 decimals after comparison.`;
+ }
+ back.onclick=()=>{i--;draw()};next.onclick=()=>{i++;draw()};$('#controls').oninput=()=>{i=0;draw()};
+ $('#reset').onclick=()=>{start.value='SS';gamma.value=60;i=0;draw()};draw();
+}
+
 // Binary variables; -1 means unobserved, not false. CPT order: 00, 01, 10, 11.
 function printNet(prior=20,lamp=-1,beta=-1,mode='or'){
  const on={or:[0,1,1,1],noisy:[.1,.8,.8,.9],coin:[.5,.5,.5,.5]}[mode];
@@ -2983,6 +3083,418 @@ function voiLab(){
  $('#controls').oninput=draw;$('#reset').onclick=()=>{q.value=90;fee.value=0.5;draw()};draw();
 }
 
+// A world assigns all three atoms. The query never participates in admission.
+const logicTests={
+ R:(r,w,s)=>r,'¬R':r=>!r,W:(r,w)=>w,'¬W':(r,w)=>!w,S:(r,w,s)=>s,'¬S':(r,w,s)=>!s,
+ 'R → W':(r,w)=>!r||w,'W → R':(r,w)=>!w||r,'R ↔ W':(r,w)=>r===w,
+ '¬W → ¬R':(r,w)=>w||!r,'¬R ∨ W':(r,w)=>!r||w,'R → S':(r,w,s)=>!r||s
+};
+const logicRules=['R → W','W → R','R ↔ W','None'];
+const logicFacts=['W','None','R','¬R','¬W','S','¬S','R ∧ ¬S','W ∧ ¬W'];
+function logicCheck(rule,facts,query){
+ if(!logicRules.includes(rule)||!logicFacts.includes(facts)||!Object.hasOwn(logicTests,query))throw RangeError('Unknown sentence');
+ const rows=Array.from({length:8},(_,i)=>{
+  const bits=i.toString(2).padStart(3,'0'),values=[...bits].map(x=>x==='1');
+  const holds=f=>f==='None'||logicTests[f](...values);
+  const a=holds(rule),b=!values[1]||values[2],f=facts.split(' ∧ ').every(holds);
+  return {bits,a,b,f,kb:a&&b&&f,q:holds(query)};
+ });
+ const models=rows.filter(x=>x.kb),yes=models.filter(x=>x.q),no=models.filter(x=>!x.q);
+ return {rows,models,yes,no,entails:!no.length,entailsNot:!yes.length,
+  status:!models.length?'Inconsistent':!no.length?'Entailed':!yes.length?'Refuted':'Undetermined'};
+}
+const logicLesson={
+ id:'logic',group:'Formal reasoning',short:'Propositional logic',title:'Does wet soil prove it rained?',instrument:'Find a world that breaks the claim',formula:'KB ⊨ Q iff no model of KB ∧ ¬Q exists',
+ intro:'A garden robot sees wet soil. Its manual says rain makes the soil wet, and wet soil means it skips watering. The robot must decide what to do and what to write in its weather log. Can it be certain of one without knowing the other?',
+ pred:['With just those two rules and the wet reading, what can the robot certify?',['Rain and a skip','A skip, but rain is open','A skip and no rain'],1,'A neighbor could have watered the bed. Both histories fit the reading and both require a skip. Missing evidence of rain is not evidence of dry weather.'],
+ base:'Fix one bed and one morning. R means it rained, W means the soil is wet, S means the robot skips. Treat the manual as exact. Rule B stays W → S. Choose rule A and the facts the robot accepts. The hypothesis Q is a question, not another fact.',
+ experiment:'Read RWS from left to right: 011 means no rain, wet soil, skip. A, B and F show whether the two rules and the facts pass (1) or fail (0). None adds no constraint. KB keeps only rows with all three passes. Inspect a row to see why it counts.',
+ task:'Start with W. Compare queries R and S without changing the facts. Which rows survive both searches? Ask R again and replace rule A by R ↔ W. What did you assume away? Reset, ask S, try facts R ∧ ¬S, then remove just ¬S. Compare the two reasons a search for a countermodel to S can come up empty.',
+ heading:'From one reading to a proof',
+ derivation:`<p>In a search problem, finding one solution can be enough. Here the robot wants a guarantee. It can disprove a guarantee with one solution of a different problem: make every premise true and the conclusion false.</p>
+ <h2>1 · Write down what is given</h2><p>An atom is a statement with a truth value. A world assigns each atom either 1 (true) or 0 (false). Unknown describes the robot, not a third value in the soil. Write ¬ for “not”, ∧ for “both” and ∨ for “at least one”.</p>
+ <div class="eq">KB = (R → W) ∧ (W → S) ∧ W</div>
+ <p>The knowledge base (KB) combines two rules with one observed fact. A model of a sentence is a world where it is true. Asking whether R follows must not change the models of KB. Adding R first would discard exactly the evidence we need to test it.</p>
+ <h2>2 · Which promise was broken?</h2><p>R → W is a material implication. Rain is sufficient for wet soil; wet soil is necessary for rain under this rule. Only rain with dry soil breaks the promise. No rain leaves the soil unconstrained.</p>
+ <table class="mdpTable" aria-label="Truth table for the two directions and their conjunction"><thead><tr><th>R</th><th>W</th><th>R → W</th><th>W → R</th><th>R ↔ W</th></tr></thead><tbody>
+ <tr><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td></tr>
+ <tr><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td></tr>
+ <tr><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+ <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr></tbody></table>
+ <p>The second row defeats the <b>converse</b> W → R. Inferring rain from wet soil would affirm the consequent. The biconditional R ↔ W asserts both directions at once: the bits must match. Replacing the forward rule with it adds a claim about the garden.</p>
+ <div class="eq">(R → W) ≡ (¬R ∨ W) ≡ (¬W → ¬R)</div>
+ <p>Logical equivalence (≡) compares whole columns across <em>all</em> worlds. Each expression above is false only on 10. The last is the contrapositive: if the soil is dry, it did not rain. Unlike the converse it costs no extra assumption. Two formulas are equivalent exactly when their biconditional is true on every row. Agreement on today’s surviving rows alone cannot establish that.</p>
+ <h2>3 · Keep the premises fixed</h2><p>Three bits give eight worlds. W keeps 010, 011, 110 and 111. W → S rejects 010 and 110. Both remaining rows satisfy R → W. Now read only the query column.</p>
+ <div class="eq">011: W true, S true, R false<br>111: W true, S true, R true</div>
+ <p>Write KB ⊨ S for entailment: every model of KB satisfies S. The arrow → builds a sentence inside the language; ⊨ describes a relation between premises and conclusion. For R, 011 is a <b>countermodel</b>. For ¬R, 111 is a countermodel. Neither claim follows. This is not a 50% forecast: no probabilities were supplied.</p>
+ <h2>4 · Turn a proof into a failed search</h2><div class="eq">KB ⊨ Q ⇔ Models(KB) ⊆ Models(Q)<br>⇔ KB ∧ ¬Q has no model</div>
+ <p>A failure of inclusion is precisely a row in the first set and outside the second. That row satisfies KB ∧ ¬Q, and any model of that conjunction witnesses failure. This gives both directions of the test. For n atoms, exhaustive model checking visits up to 2ⁿ assignments. A single witness can end a disproof; an incomplete search with no witness is not a proof.</p>
+ <p>Try a second proof without a table. With R as the sole fact, apply R → W to get W, then W → S to get S. Each step uses modus ponens: a true premise and a true implication force the consequent. Adding ¬S now creates a contradiction.</p>
+ <h2>5 · Check that a garden is possible</h2><p>First search for any KB model. If there is none, every “all KB models” test passes vacuously, including for S and ¬S. Report a conflict and inspect the inputs before acting. If models exist, only Q rows means entailed, only ¬Q rows means refuted, and a mix means undetermined.</p><p>This is finite propositional reasoning about a single morning. We have not introduced variables ranging over beds, quantifiers or first-order inference.</p>`,
+ trap:'Two kinds of vacuity: in 011 the implication R → W is true because R is false, yet the world is possible. With facts W and ¬W there is no world at all. Classical entailment then licenses every query and its negation. Stop and repair the premises, not the watering schedule.',
+ code:`from itertools import product
+
+def check(rule, facts, query):
+    yes, no = [], []
+    for r, w, s in product((0, 1), repeat=3):
+        truth = {'R': r, 'W': w, 'S': s, 'None': True,
+                 '¬R': not r, '¬W': not w, '¬S': not s,
+                 'R → W': r <= w, 'W → R': w <= r, 'R ↔ W': r == w,
+                 '¬W → ¬R': (1-w) <= (1-r), '¬R ∨ W': not r or w,
+                 'R → S': r <= s}
+        if not truth[rule] or w > s:
+            continue
+        if not all(truth[x] for x in facts.split(' ∧ ')):
+            continue
+        bucket = yes if truth[query] else no
+        bucket.append(f'{r}{w}{s}')
+    return yes, no  # models supporting Q, countermodels to Q
+
+for facts, q in [('W', 'R'), ('W', 'S'), ('¬S', 'R'), ('R ∧ ¬S', 'S')]:
+    yes, no = check('R → W', facts, q)
+    print(facts, q, yes, no, 'conflict' if not (yes or no) else 'consistent')`,
+ codeGuide:'On bits, r ≤ w fails only at 1, 0. The two continue statements discard worlds before the query is read. Predict both lists for each line. Empty on the right means entailment; empty on both sides warns of vacuity. Change the first rule to W → R and look for the lost witness.',
+ question:'A print agent knows only that a jam J implies a pause P. Over J and P alone, how many assignments satisfy the rule?',answer:'3',hint:'Which one pair breaks the promise?',why:'00 and 01 have no jam; 11 pauses as required. Only 10 is excluded.',transfer:'Which surviving assignment disproves the converse, and what would the printer be doing?',
+ sources:[B('logic/knowledge','10.1 · A Knowledge Based Agent'),B('logic/language','10.2 · The Language of Logic'),B('logic/propositional','10.3 · Propositional Logic'),B('logic/inference','10.4.1 · Model Checking')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='voi')+1,0,logicLesson);
+extensions.logic=['A countermodel must respect every fact and rule. Only then can its false query defeat a guarantee.',
+ 'Write the four pairs of bits in order. Cross out pairs where the first is true and the second false. Is the second bit forced when the first is zero?',
+ '<h3>Why does more evidence never revive a discarded row?</h3><p>Adding a fact intersects the current model set with the worlds satisfying that fact. Any subset of worlds that all satisfy S still satisfies S throughout. So adding premises never retracts a classical entailment, even when the subset becomes empty. Changing a rule is different: replacing R → W with W → R restores 100. Which guarantee about rainy mornings disappears?</p>',
+ 'How would you convince a teammate that the robot can skip watering without claiming it rained? Give two complete histories.'];
+function logicLab(){
+ const select=(id,label,items)=>`<label>${label}<select id="${id}">${items.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
+ $('#lab').innerHTML=`<div class="line"><b>Rain · Wet · Skip</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${select('lgRule','Rule A',logicRules)}${select('lgFacts','Facts F',logicFacts)}${select('lgQuery','Query Q',Object.keys(logicTests))}
+ <label for="lgRow">Inspect RWS<output></output><input type="range" id="lgRow" min="0" max="7" step="1" value="3"></label></div>
+ <div id="stats" aria-live="polite"></div><div id="graph" class="worlds"></div><div id="trace" aria-live="polite"></div>`;
+ const rule=$('#lgRule'),facts=$('#lgFacts'),query=$('#lgQuery'),row=$('#lgRow');
+ function draw(){
+  const t=logicCheck(rule.value,facts.value,query.value),x=t.rows[+row.value];
+  row.previousElementSibling.value=x.bits;
+  $('#stats').innerHTML=`<strong class="${t.models.length?'':'hot'}">${t.status}</strong><span>${t.models.length} model${t.models.length===1?'':'s'} · ${t.no.length} countermodel${t.no.length===1?'':'s'}</span>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><caption>B: W → S · 1 true / 0 false</caption><thead><tr><th>RWS</th><th>A</th><th>B</th><th>F</th><th>KB</th><th>Q</th><th>Role</th></tr></thead><tbody>${t.rows.map(y=>`<tr class="${!y.kb?'out':y.q?'yes':'no'}" aria-current="${x===y}"><th scope="row">${y.bits}</th>${[y.a,y.b,y.f,y.kb,y.q].map(v=>`<td>${+v}</td>`).join('')}<td>${!y.kb?'out':y.q?'for':'counter'}</td></tr>`).join('')}</tbody></table>`;
+  const reason=[!x.a&&rule.value,!x.b&&'W → S',!x.f&&facts.value].filter(Boolean).join(', ');
+  const witness=t.no[0],support=t.yes[0];
+  $('#trace').innerHTML=`<b>${x.bits}</b> · ${reason?'Excluded. Failed: '+reason:'All premises pass. '+query.value+' is '+x.q+'.'}<br>${!t.models.length?'No possible world. Both Q and ¬Q follow vacuously. Repair the facts or rules before acting.':`KB ∧ ¬Q: ${witness?'witness '+witness.bits:'no model'} · KB ∧ Q: ${support?'witness '+support.bits:'no model'}`}`;
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{for(const el of [rule,facts,query])el.selectedIndex=0;row.value=3;draw()};draw();
+}
+
+// Reuse the benchmark's training and validation paths only. No ranking or test reveal.
+function pairedRows(){
+ const models=[1,2].map(k=>contextModel(corpus.train,evalAlphabet,k,1));
+ return corpus.validation.map(word=>{
+  const [a,b]=models.map((m,i)=>scoreWords(m,[word],evalAlphabet,i+1).loss);
+  return {word,a,b,d:b-a,n:word.length+1};
+ });
+}
+function pairedRun(seed=17,B=1000,omit=-1){
+ if(!Number.isInteger(seed)||seed<1||seed>99||![40,1000,10000].includes(B)||!Number.isInteger(omit)||omit< -1||omit>3)throw RangeError('Invalid paired experiment');
+ const rows=pairedRows().filter((_,i)=>i!==omit),n=rows.length;
+ const mean=xs=>xs.reduce((s,r)=>s+r.d,0)/xs.length;
+ let state=seed;
+ const pick=()=>{state=state*48271%2147483647;return Math.floor(state*n/2147483647)};
+ const draws=[],sample=[];
+ for(let b=0;b<B;b++){
+  const ids=Array.from({length:n},pick);
+  if(b<5)draws.push(ids);
+  sample.push(mean(ids.map(i=>rows[i])));
+ }
+ sample.sort((a,b)=>a-b);
+ const ci=[sample[Math.ceil(B/40)-1],sample[Math.ceil(39*B/40)-1]];
+ // Exhaust every ordered tuple, scoring the two columns separately. No generator.
+ const exact=[];
+ function visit(left,a,b){
+  if(!left){exact.push(b/n-a/n);return}
+  for(const r of rows)visit(left-1,a+r.a,b+r.b);
+ }
+ visit(n,0,0);exact.sort((x,y)=>x-y);
+ const oracle=[1,39].map(q=>exact.find((_,i)=>40*(i+1)>=q*exact.length));
+ return {rows,point:mean(rows),draws,sample,ci,exact,oracle};
+}
+lessons.push({id:'paired',group:'Research studio',short:'Paired evaluation',title:'Does a second letter really help?',instrument:'Resample the same words',formula:'Δ = mean over words of (B − A)',
+ intro:'A two-letter model edges out a bigram on four validation words. Would you trust the lead if one word carried it? Reopen the character benchmark without touching its test set.',
+ pred:['The next draw contains naan twice. What should we do with the bigram score for naan?',['Count it once','Count it twice too','Draw a different word'],1,'Both models face exactly the same draw. Otherwise a hard word could penalize just one model.'],
+ base:'A uses one previous character, B uses two. Both train on the same 12 words with add-one smoothing. We freeze both. Each row scores one validation word, including its stop, in nats per target. Lower is better.',
+ experiment:'Read across one row before looking down the Δ column. A negative difference favors B. Inspect a draw: repeating a word repeats both scores. The lower strip compares the simulated interval with every possible draw.',
+ task:'At seed 17 compare 40 and 10,000 draws. Does the exact interval move? Predict what happens when you leave out naan. Try it, then reset. Report the full result, not your favorite subset.',
+ heading:'What would change on another sample?',
+ derivation:`<h2>1 · Decide what gets one vote</h2>
+ <p>Imagine drawing a new word from a specified population. We want the expected change in its average prediction loss, holding training fixed. For a word of length m, score its m letters and its stop. Use the same targets and boundaries for both models.</p>
+ <div class="eq">L(w) = Σ −ln p(target | prefix) / (m + 1)<br>d(w) = Lᴮ(w) − Lᴬ(w)<br>Δ̂ = Σ d(w) / n</div>
+ <p>On ann, B scores 1.2425 against A’s 1.3954, a change of −0.1529. On nata it loses by 0.1853. Across four words the mean is −0.0268. The original benchmark pools all 20 targets: weighting each difference by its target count gives −0.0155 instead. That answers a different question. Choose the weighting before looking. For the pooled metric, still resample words but recompute the ratio of total cost difference to total targets each time.</p>
+ <h2>2 · Keep the pair intact</h2>
+ <p>The mean of the differences equals the difference of the means. Why bother matching? Because the uncertainty depends on which scores move together.</p>
+ <div class="eq">Var(B − A) = Var(B) + Var(A) − 2 Cov(A,B)</div>
+ <p>Shared difficulty can cancel. Drawing the columns independently erases that relationship. Drawing individual letters treats overlapping histories as independent. Here we assume independent words from the same distribution. If words arrive in correlated families, sample whole independent families instead and define their weights up front.</p>
+ <h2>3 · Make a miniature population</h2>
+ <p>Give each observed row mass 1/n. Draw n rows with replacement and average their differences. Repeat B times (here B counts replicates, not the second model). Sort the replicate means and take the 2.5% and 97.5% percentiles at one-based ranks ⌈pB⌉. This is a percentile bootstrap confidence interval.</p>
+ <div class="eq">ann, ann, nata, naan<br>→ (2d₁ + d₃ + d₄) / 4</div>
+ <p>There are 4⁴ = 256 equally likely ordered draws. Count repeats: a draw with four different words has many rearrangements. The oracle enumerates them all. A seed reproduces the simulation; more draws reduce simulation noise, not the uncertainty from observing only four words.</p>
+ <h2>4 · Which thing is random?</h2>
+ <p>Imagine collecting fresh independent samples of words and rebuilding an interval each time. A calibrated 95% procedure covers the fixed population difference about 95% of the time. This particular interval either covers it or misses it. It does not assign a 95% probability to the fixed parameter being inside.</p>
+ <p>Here both signs fit the full interval. That neither establishes a winner nor proves equality. Leave out naan and the point estimate becomes +0.0354. Four handpicked words cannot represent unseen patterns reliably. Even exact enumeration of their bootstrap distribution does not guarantee 95% coverage or capture variation from retraining.</p>
+ <h2>5 · Keep the final comparison honest</h2>
+ <p>This is exploratory validation, not independent evidence for a model selected on these words. Choose on validation. Freeze the contenders, unit, metric, exclusions and interval rule before opening a fresh test set once. Report the result even if disappointing. If test feedback changes your design, that set is now development data. Collect a new untouched holdout.</p>`,
+ trap:'Leaving out a word diagnoses influence. Deleting it to declare a winner, shopping for a seed or tuning on test all change the experiment after seeing the answer.',
+ code:`from collections import Counter
+from itertools import product
+from math import log
+
+train = 'an ant at tan tat nana tana anna nant tata ana nat'.split()
+words = 'ann tanan nata naan'.split()
+
+def events(w, k):
+    s = '.' * k + w + '.'
+    for i in range(k, len(s)):
+        yield s[i-k:i], s[i]
+
+def losses(k):
+    counts = Counter(e for w in train for j in range(1, k+1)
+                     for e in events(w, j))
+    def cost(h, t):
+        total = sum(counts[h, c] for c in '.ant')
+        if not total and len(h) > 1:
+            return cost(h[1:], t)
+        return -log((counts[h, t] + 1) / (total + 4))
+    return [sum(cost(h, t) for h, t in events(w, k)) / (len(w)+1)
+            for w in words]
+
+a, b = losses(1), losses(2)
+d = [y-x for x, y in zip(a, b)]
+n = len(d)
+def bootstrap(seed, reps):
+    means = []
+    for _ in range(reps):
+        total = 0
+        for _ in range(n):
+            seed = seed * 48271 % 2147483647
+            total += d[seed*n // 2147483647]
+        means.append(total/n)
+    return sorted(means)
+
+def interval(xs):
+    return [xs[(q*len(xs)-1)//40] for q in (1, 39)]
+
+exact = sorted(sum(draw)/n for draw in product(d, repeat=n))
+for w, delta in zip(words, d):
+    print(w, format(delta, '+.4f'))
+print('mean', round(sum(d)/n, 4))
+for label, xs in [('seeded', bootstrap(17, 1000)), ('exact', exact)]:
+    print(label, len(xs), *(round(x, 4) for x in interval(xs)))`,
+ codeGuide:'Run with Python 3. Each new random integer picks a whole difference. Change only the seed or replicate count. Then remove naan from words before scoring. The exhaustive check grows as nⁿ: keep it tiny. An unseen pair like aa falls back to its final character.',
+ question:'On two equally weighted words A scores 1 and 3; B scores 2 and 1. What is the mean paired loss change B − A?',answer:'-0.5',hint:'Form two signed differences first.',why:'The changes are +1 and −2. Their average is −0.5, favoring B.',transfer:'What would change if the second word contributed ten times as many targets?',
+ sources:[['Koehn · Paired evaluation in translation','https://aclanthology.org/W04-3250/'],['SciPy · Paired resampling and percentile intervals','https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html'],['NIST · Interpreting confidence limits','https://www.itl.nist.gov/div898/handbook/eda/section3/eda352.htm']]
+});
+extensions.paired=['Imagine four cards. Both models’ scores travel on the same card, even when you draw it twice.',
+ 'Write each pair on paper. Draw with replacement, copy both scores, then put the card back. How many genuinely new words did you see?',
+ '<h3>Could a zero-width interval be misleading?</h3><p>If all four observed words improve by exactly 0.1, every resample has mean −0.1. Even a million draws cannot invent a word where the new context hurts. The narrow interval tells you about the variety on your cards. It cannot tell you whether you forgot a whole class of endings. Sample the intended population before trusting the calculation.</p>',
+ 'If the oracle never changes, why might a much larger fresh evaluation still overturn this result?'];
+function pairedLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Validation · B − A</b><button id="reset" class="quiet">Reset</button></div>
+ <div id="controls"><label>Seed <output></output><input id="pairSeed" type="range" min="1" max="99" value="17"></label>
+ <label>Resamples<select id="pairB"><option>40</option><option selected>1000</option><option>10000</option></select></label>
+ <label>Leave out<select id="pairOmit"><option value="-1">None</option>${corpus.validation.map((w,i)=>`<option value="${i}">${w}</option>`).join('')}</select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div><button id="pairNext" class="quiet">Inspect next draw</button>`;
+ const seed=$('#pairSeed'),B=$('#pairB'),omit=$('#pairOmit');let i=0;
+ function draw(){
+  const {point,rows,ci,oracle,exact,draws}=pairedRun(+seed.value,+B.value,+omit.value),ids=draws[i];
+  const fmt=x=>x.toFixed(4),interval=xs=>'['+xs.map(fmt).join(', ')+']';
+  seed.previousElementSibling.value=seed.value;
+  $('#stats').innerHTML=`<strong>Δ ${fmt(point)}</strong><span>${rows.length} words · favors ${point<0?'B':'A'}</span>`;
+  const pos=x=>50+200*x;
+  const strip=(name,xs)=>`<div>${name} ${interval(xs)}</div><div style="position:relative;height:16px;background:var(--soft)"><div style="position:absolute;left:${pos(xs[0])}%;width:${pos(xs[1])-pos(xs[0])}%;top:5px;height:6px;background:var(--teal)"></div><div style="position:absolute;left:50%;height:100%;border-left:2px solid currentColor"></div></div>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><thead><tr><th>Word</th><th>A</th><th>B</th><th>Δ</th></tr></thead><tbody>${rows.map((r,j)=>`<tr class="${ids.includes(j)?'mdpCurrent':''}"><th scope="row">${r.word}</th><td>${fmt(r.a)}</td><td>${fmt(r.b)}</td><td>${fmt(r.d)}</td></tr>`).join('')}</tbody></table>
+  <p>Draw ${i+1}/5 · ${ids.map(j=>rows[j].word).join(' · ')}<br>Mean Δ = ${fmt(ids.reduce((s,j)=>s+rows[j].d,0)/rows.length)}</p>
+  <b>95% percentile · center line = 0</b>${strip('Seeded',ci)}${strip('Exact ×'+exact.length,oracle)}<div class="line"><span>−0.25 · B</span><span>A · +0.25</span></div>`;
+  $('#trace').textContent=(+omit.value===-1?'Full fixture. ':'Sensitivity only. ')+(ci[0]<=0&&ci[1]>=0?'Seeded interval includes zero. ':'Seeded interval excludes zero. ')+'Exact refers to resampling these rows, not population coverage.';
+ }
+ $('#controls').oninput=()=>{i=0;draw()};$('#pairNext').onclick=()=>{i=(i+1)%5;draw()};
+ $('#reset').onclick=()=>{seed.value=17;B.value=1000;omit.value=-1;i=0;draw()};draw();
+}
+
+// Only development data enters the four fits. Inspecting a word never filters the score.
+function ablationGrid({train,validation}=corpus){
+ const rows=[1,4].map(alpha=>{
+  const cells=[1,2].map(k=>{
+   const model=contextModel(train,evalAlphabet,k,alpha);
+   const words=validation.map(w=>scoreWords(model,[w],evalAlphabet,k).loss);
+   return {k,words,loss:words.reduce((s,v)=>s+v,0)/words.length};
+  });
+  return {alpha,cells,gap:cells[1].loss-cells[0].loss};
+ });
+ return {rows,interaction:rows[1].gap-rows[0].gap};
+}
+function ablationContrast(rows,i,j){
+ const a=rows[i].cells[0],b=rows[j].cells[1];
+ return {a,b,delta:b.loss-a.loss,context:rows[i].gap,smoothing:b.loss-rows[i].cells[1].loss};
+}
+lessons.push({id:'ablation',group:'Research studio',short:'Controlled ablations',title:'Which change deserves the credit?',instrument:'Cross context with smoothing',formula:'Interaction = Δ at α = 4 − Δ at α = 1',
+ intro:'A teammate kept a second letter of history and increased smoothing. Validation loss rose. They want to remove the extra letter. Which run would you ask for before agreeing?',
+ pred:['The old system used one letter and α = 1. Which comparison isolates extra history relative to that system?',['Two letters, α = 4','Two letters, α = 1','One letter, α = 4'],1,'Keep the smoothing constant. The third choice isolates smoothing instead. The first changes both.'],
+ base:'An ablation removes one component while leaving the rest of the recipe alone. Here we remove the older letter. We report the effect of adding it back: two-letter loss minus one-letter loss. Negative means the extra history helped.',
+ experiment:'A remembers one letter. B remembers two. Smoothing adds α pretend observations to every possible next symbol. Each row holds α fixed; the highlighted cells are your comparison. Lower loss wins. The word slider explains one contribution without changing the four-word score.',
+ task:'Start on the diagonal. Set B to 1 to recover Paired evaluation. Then set both to 4. Does the same edit still help? Inspect naan and nata. Write a claim that names the smoothing, metric and split. Open the manifest and hand a partner enough to replay it.',
+ heading:'Four runs, two different answers',
+ derivation:`<h2>1 · Fix the measurement first</h2>
+ <p>Keep the same training words and four validation words as in Paired evaluation. Each model predicts every letter and one stop. Average the surprise within each word, then give each word one vote. Pooling targets instead would give longer words more weight.</p>
+ <div class="eq">L(k, α) = mean over words of<br>Σ −ln p(next | history) / (length + 1)</div>
+ <p>History length k and smoothing α are the two factors. Run every combination of their two settings. This full factorial design gives us a matched comparison in each row instead of just one before-and-after story.</p>
+ <h2>2 · Walk the diagonal in two steps</h2>
+ <p>Changing (k, α) from (1, 1) to (2, 4) costs 0.0258 nats per target. That describes the package. To see what happened, insert the missing corner (2, 1).</p>
+ <div class="eq">Change history at α = 1: −0.0268<br>Then raise α at k = 2: +0.0526<br>Combined change: +0.0258</div>
+ <p>The first edit helped. The second cost more than it saved. But what if we raised smoothing first? At α = 4 adding history <em>costs</em> 0.0146. Both routes reach the same endpoint. They do not assign the same credit.</p>
+ <h2>3 · Measure the interaction</h2>
+ <div class="eq">Δ(α) = L(2, α) − L(1, α)<br>I = Δ(4) − Δ(1) ≈ +0.0414</div>
+ <p>If the two effects simply added, subtracting the rows’ gaps would give zero. Here the extra letter switches from helpful to harmful. That sign change is stronger than necessary: any nonzero difference of gaps is an interaction on this loss scale.</p>
+ <p>Why can smoothing matter more with longer history? After “an” the training set has eight targets, three of them “a”. Adding α to each of four counts changes the probability of “a” from 4/12 to 7/24. The same pretend counts pull a sparse row toward uniform more strongly than a busy row. This explains a mechanism; the score still needs every target.</p>
+ <h2>4 · Reproduce before you generalize</h2>
+ <p>Replay the manifest and check all four cells, not just the winning label. A mismatch? Compare stops, suffix fallback and word weights before blaming rounding. Deterministic replay checks the recipe. It supplies no new words and no estimate of sampling uncertainty. For uncertainty, resample whole words with all four scores together and recompute the interaction.</p>
+ <p>Keep test locked during every choice. Select on validation, freeze the recipe, baseline and metric, then evaluate once on an untouched holdout and report even a loss. If a previous test reveal influenced your choices, that set is development data now. Get a fresh holdout. This experiment never opens test.</p>`,
+ trap:'A diagonal is a valid comparison of two complete systems. It cannot tell you which edit caused the difference. Repeating a confounded run perfectly does not fix it.',
+ code:`from collections import Counter
+from math import log
+
+# AF-1 manifest: deterministic, no seed, no test input
+train = 'an ant at tan tat nana tana anna nant tata ana nat'.split()
+validation = 'ann tanan nata naan'.split()
+alphabet = '.ant'
+orders, alphas = (1, 2), (1, 4)
+
+def events(word, k):
+    s = '.' * k + word + '.'
+    for i in range(k, len(s)):
+        yield s[i-k:i], s[i]
+
+def fit_score(k, alpha):
+    counts = Counter(pair for w in train for j in range(1, k+1)
+                     for pair in events(w, j))
+    def cost(h, t):
+        total = sum(counts[h, c] for c in alphabet)
+        if not total and len(h) > 1:
+            return cost(h[1:], t)
+        return -log((counts[h, t] + alpha) /
+                    (total + len(alphabet) * alpha))
+    return [sum(cost(h, t) for h, t in events(w, k)) / (len(w)+1)
+            for w in validation]
+
+loss, gap = {}, {}
+for alpha in alphas:
+    for k in orders:
+        scores = fit_score(k, alpha)
+        loss[k, alpha] = sum(scores) / len(scores)
+    a, b = loss[1, alpha], loss[2, alpha]
+    gap[alpha] = b - a
+    print(f'alpha {alpha}: {a:.4f} {b:.4f} gap {b-a:+.4f}')
+print(f'diagonal {loss[2,4]-loss[1,1]:+.4f}')
+print(f'interaction {gap[4]-gap[1]:+.4f}')`,
+ codeGuide:'Save as ablate.py and run python3 ablate.py (Python 3.9+, standard library). Compare both columns with the manifest in Explore. Print fit_score(2, 1) to audit the words in order. Keep full precision until printing. There is no training randomness to seed.',
+ question:'A fixed validation loss goes from 10 to 7 when adding history at weak smoothing, and from 8 to 9 at strong smoothing. What is the strong change minus the weak change?',answer:'4',hint:'Compute new minus old twice. Keep the signs.',why:'Weak gives −3; strong gives +1. The interaction is 1 − (−3) = 4.',transfer:'What can you still conclude if only the first and last runs survived?',
+ sources:[['NIST · Full factorial designs','https://www.itl.nist.gov/div898/handbook/pri/section3/pri333.htm'],['scikit-learn · Data leakage','https://scikit-learn.org/stable/common_pitfalls.html#data-leakage']]
+});
+extensions.ablation=['Imagine changing both the oven temperature and the recipe. Bake the old and new recipes at each temperature to find out which change mattered.',
+ 'Draw a square. Label its columns one and two letters, its rows α = 1 and 4. Trace two routes between opposite corners. Which edges answer the same question at different settings?',
+ '<h3>Would a seed make this stronger?</h3><p>Counting all events in a fixed list involves no draws. For a randomized learner, write down the code version, environment, generator, split and a list of seeds before training. Run every cell on each seed, pairing shared randomness such as data order where possible. Save every result, including failures. Compute a contrast per seed and report its spread. A lucky seed is not evidence about new data.</p>',
+ 'How could two teams reproduce every cell exactly but disagree about whether to keep the second letter?'];
+function ablationLab(){
+ const {rows,interaction}=ablationGrid();
+ const control=(id,label,index)=>`<label>${label}<select id="${id}">${rows.map((r,i)=>`<option value="${i}" ${i===index?'selected':''}>α = ${r.alpha}</option>`).join('')}</select></label>`;
+ $('#lab').innerHTML=`<div class="line"><b>Validation · test locked</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${control('ablA','A · one letter',0)}${control('ablB','B · two letters',1)}
+ <label>Inspect word <output></output><input id="ablWord" type="range" min="0" max="${corpus.validation.length-1}" value="0"></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>
+ <details id="ablManifest"><summary>Run manifest · AF-1</summary><p>Train only: ${corpus.train.join(' ')}<br>Validation: ${corpus.validation.join(' ')}<br>Test: locked. Seed: none (exact counts).</p>
+ <p>AF-1 · Read the code · Python 3.9+ standard library. Cross k ∈ {1, 2} with α ∈ {1, 4}. Alphabet ${evalAlphabet}. Reset each word with k dots; score its letters and one final dot. Use the longest observed suffix up to k. Add α per symbol to training counts before normalizing.</p>
+ <p>Average negative natural log probability per target within each word, then average words equally. Report all four validation losses, B − A at each α and Δ(4) − Δ(1). Round only the display to four places. If selecting, minimize validation loss; ties favor smaller k then smaller α.</p></details>`;
+ const A=$('#ablA'),B=$('#ablB'),word=$('#ablWord');
+ const fmt=x=>x.toFixed(4),signed=x=>(x>0?'+':'')+fmt(x);
+ function draw(){
+  const i=+A.value,j=+B.value,w=+word.value,{a,b,delta,context,smoothing}=ablationContrast(rows,i,j);
+  word.previousElementSibling.value=corpus.validation[w];
+  $('#stats').innerHTML=`<strong>B − A ${signed(delta)}</strong><span>${i===j?'Context only':'Confounded · two edits'}</span>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><caption>Mean loss · nats per target</caption><thead><tr><th>α</th><th>A</th><th>B</th><th>B − A</th></tr></thead><tbody>${rows.map((r,n)=>`<tr><th scope="row">${r.alpha}</th>${r.cells.map((c,k)=>`<td class="${n===(k?j:i)?'mdpCurrent':''}">${fmt(c.loss)}</td>`).join('')}<td>${signed(r.gap)}</td></tr>`).join('')}</tbody></table>
+  <p>Interaction ${signed(interaction)}<br>${corpus.validation[w]}: ${fmt(b.words[w])} − ${fmt(a.words[w])} ≈ ${signed(b.words[w]-a.words[w])}</p>`;
+  $('#trace').textContent=i===j?`At α = ${rows[i].alpha}, extra history ${delta<0?'helps':'hurts'} on average. Each word still gets one vote.`:`Change history first: ${signed(context)}. Then change smoothing: ${signed(smoothing)}. The total compares packages, not history alone.`;
+ }
+ $('#controls').oninput=draw;
+ $('#reset').onclick=()=>{A.value=0;B.value=1;word.value=0;$('#ablManifest').open=false;draw()};draw();
+}
+
+// Synthetic validation parcels: confidence points, proposed belt, audited belt.
+const parcelAudit={Flat:[[99,'E','E'],[97,'W','W'],[95,'W','W'],[92,'E','E'],[90,'W','W'],[84,'E','E'],[72,'E','W']],Fold:[[93,'W','W'],[80,'W','E'],[65,'E','W']]};
+const parcelCuts=[0,80,90,95,100];
+function parcelPolicy(cut){
+ const all=Object.values(parcelAudit).flat();
+ const rows=Object.entries({All:all,...parcelAudit}).map(([name,items])=>{
+  const n=items.length,accepted=items.filter(([s])=>s>=cut),a=accepted.length;
+  const wrong=accepted.filter(([,p,y])=>p!==y).length;
+  return {name,n,a,wrong,coverage:a/n,risk:a?wrong/a:null,cost:5*wrong+n-a,pass:a>0&&5*wrong<=a};
+ });
+ return {rows,pass:rows[0].coverage>=.6&&rows.every(r=>r.pass)};
+}
+lessons.push({id:'abstention',group:'Research studio',short:'Decision reliability',title:'When should a sorter ask for help?',instrument:'Audit a confidence threshold',formula:'Total cost = 5 × wrong accepts + reviews',
+ intro:'A parcel sorter can choose the east or west belt, or pause for a clerk. Its supervisor says only one of eight automatic decisions was wrong. The clerk asks: “How many of those eight had folded labels?”',
+ pred:['At the same threshold, one of eight automatic routes is wrong. Two routes have folded labels. Could the error rate on those two be 50%?',['No, it cannot exceed the overall rate','Yes, if the mistake was on a folded label','Only if both were wrong'],1,'One error can be a small share of all eight and half of a particular pair.'],
+ base:'Abstention means declining to act on a prediction. The model still proposes a belt. One rule applies to both groups: accept if confidence meets or exceeds the cutoff, otherwise send the parcel to review. A score ranks guesses; it is not a promise of correctness.',
+ experiment:'Ten invented validation parcels have independently specified answers. Flat and Fold describe the label. A wrong automatic route costs 5, a correct one 0 and a review 1, assuming perfect correction. Accept at least 60% overall. At most 20% of accepted routes may be wrong overall and in each group. No accepts means no evidence, not a pass.',
+ task:'Open the audit at 80. Find the mistake that counts twice: once in All and once in Fold. Compare routing everything with 90, then try 95. Which rule meets the budgets at lowest cost? What service does Fold actually get?',
+ heading:'Two denominators and one bill',
+ derivation:`<h2>1 · Count decisions before errors</h2>
+ <p>Write N for parcels, A for automatic routes and W for mistakes among those routes. Review removes a case from the error denominator, but never from the bill.</p>
+ <div class="eq">Coverage = A / N<br>Error among accepted = W / A<br>Cost = 5W + (N − A)</div>
+ <p>At cutoff 80, the folded label with score 80 goes west instead of east. Two lower scores go to review. Coverage is 8/10, error is 1/8 and cost is 5 + 2 = 7. Dividing by ten would answer a different question: how often does an arriving parcel get misrouted automatically?</p>
+ <h2>2 · Give each group its own denominator</h2>
+ <div class="eq">Flat: 0/6 wrong · Fold: 1/2 wrong<br>All: (0 + 1) / (6 + 2) = 12.5%</div>
+ <p>Flat contributes six of the eight decisions. Its clean record pulls the overall rate below 20% while Fold reaches 50%. The aggregate passes both coverage and error checks. The policy fails the Fold budget.</p>
+ <h2>3 · Select on validation</h2>
+ <p>Among 0, 80, 90, 95 and 100, discard failures, then minimize total cost, breaking ties toward the lower cutoff. If none qualifies, keep manual review. At 90 we give up a correct 84 as well as the wrong 80. Two more reviews replace one mistake: cost falls from 7 to 4. Only 90 qualifies. At 95 the three accepted routes are correct, but no folded label gets automatic service.</p>
+ <h2>4 · Write the test rule before seeing results</h2>
+ <p>Freeze the sorter, cutoff 90, groups and costs. On one untouched batch require at least 60% coverage overall, at least one acceptance per group and at most 20% accepted error overall and per group. Also require lower total cost than reviewing every parcel on that batch. Report all counts even on failure. If any condition fails, hold the change.</p>
+ <p>Trying another threshold after seeing test mistakes selects for luck on those particular parcels. Treat that batch as development data and get a fresh test for the revision. No test data appear here.</p>
+ <p>These ten constructed rows demonstrate arithmetic, not reliability in a warehouse. At 90 the entire Fold result rests on one correct decision. The rule permits unequal review delays. For a real study, plan representative independent batches, group sample sizes and uncertainty bounds in advance, and measure clerk errors and queue costs.</p>`,
+ trap:'A stricter cutoff always accepts the same cases or fewer. It need not lower the error fraction: removing only correct cases shrinks the denominator while leaving every mistake.',
+ code:`# Validation only. Each pair is (score, was the prediction wrong?).
+flat = [(99,0),(97,0),(95,0),(92,0),(90,0),(84,0),(72,1)]
+fold = [(93,0),(80,1),(65,1)]
+
+def audit(rows, t):
+    kept = [bad for score, bad in rows if score >= t]
+    a, w, n = len(kept), sum(kept), len(rows)
+    return a/n, w/a if a else None, 5*w + n-a
+
+for t in (0, 80, 90, 95, 100):
+    results = [audit(g, t) for g in (flat+fold, flat, fold)]
+    cover, risk, cost = results[0]
+    rates = [r for _, r, _ in results]
+    ok = cover >= .6 and all(r is not None and r <= .2 for r in rates)
+    print(t, cover, rates, cost, ok)`,
+ codeGuide:'Save as audit.py and run python3 audit.py. Read each row as cutoff, coverage, error rates [All, Flat, Fold], total cost and validation pass. None means no automatic decisions. Change >= to > and trace which parcels switch at 80 and 90.',
+ question:'A sorter accepts 9 of 12 parcels. Two accepted routes are wrong. At 5 per error and 1 per review, what is the total cost?',answer:'13',hint:'Charge for rejected cases too.',why:'Two errors cost 10. The three reviews add 3.',transfer:'Would you approve a sorter on cost alone if one group always waited for a clerk?',
+ sources:[['Gangrade et al. · Selective classification','https://proceedings.mlr.press/v130/gangrade21a.html'],['Lee et al. · Group disparities','https://proceedings.mlr.press/v139/lee21b.html'],['scikit-learn · Tuning thresholds','https://scikit-learn.org/stable/modules/classification_threshold.html']]
+});
+extensions.abstention=['Think of a quiz where skipping costs one point and a wrong answer costs five. You can avoid every wrong answer by skipping the whole quiz, but you still pay.',
+ 'Draw ten boxes. Circle automatic routes and cross out mistakes inside the circles. Count circles per box, then crosses per circle. Repeat on folded labels alone.',
+ '<h3>Where might 80 come from?</h3><p>If p really were the probability of a correct route, accepting would cost 5(1 − p) on average and review would cost 1. They tie at p = 0.8. This explains a tempting cutoff. Our scores are just points. Even well calibrated scores overall could mean different things on flat and folded labels. The cost comparison alone imposes no group budget.</p>',
+ 'Why might the clerk prefer a separate coverage floor for each group even when every accepted prediction is correct?'];
+function abstentionLab(){
+ const baseline=parcelPolicy(80).rows[0];
+ $('#lab').innerHTML=`<div class="line"><b>Validation · test locked</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls"><label>Accept score ≥ <select id="parcelCut">${parcelCuts.map(t=>`<option value="${t}" ${t===80?'selected':''}>${t===0?'0 · accept all':t}</option>`).join('')}</select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>
+ <details id="parcelLog"><summary>Audit all ten labels</summary><p>Proposed belt → actual belt. E = east, W = west. Only accepted mistakes cost 5.</p><table class="mdpTable"><thead><tr><th>Label</th><th>Score</th><th>Belts</th><th>Action</th></tr></thead><tbody id="parcelRows"></tbody></table></details>`;
+ const cut=$('#parcelCut'),pct=x=>x===null?'—':+(100*x).toFixed(1)+'%';
+ function draw(){
+  const t=+cut.value,{rows,pass}=parcelPolicy(t),r=rows[0];
+  $('#stats').innerHTML=`<strong>${pass?'Pass':'Hold'} · cost ${r.cost}</strong><span>${r.wrong} wrong × 5 + ${r.n-r.a} reviews</span>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><caption>Error budget ≤ 20% of accepts</caption><thead><tr><th>Label</th><th>Coverage</th><th>Error</th><th>Budget</th></tr></thead><tbody>${rows.map(g=>`<tr><th scope="row">${g.name}</th><td>${g.a}/${g.n}<br>${pct(g.coverage)}</td><td>${g.wrong}/${g.a}<br>${pct(g.risk)}</td><td>${!g.a?'No data':g.pass?'Pass':'Fail'}</td></tr>`).join('')}</tbody></table>
+  <p>Coverage floor 60% · ${r.coverage>=.6?'Pass':'Fail'}<br>Fixed 80: ${pct(baseline.coverage)} covered · ${pct(baseline.risk)} error · cost ${baseline.cost}</p>`;
+  $('#trace').textContent=!r.a?'Every parcel goes to review. Accepted error is undefined.':!rows[2].a?'No Fold decisions. An empty group cannot clear its budget.':!r.pass?'Even the pooled error exceeds budget.':!rows[2].pass?'Overall pass, but Fold fails. Check the parcel scored 80.':'Only one Fold parcel went straight through. Is that enough evidence?';
+  $('#parcelRows').innerHTML=Object.entries(parcelAudit).flatMap(([name,items])=>items.map(([s,p,y])=>`<tr><th scope="row">${name}</th><td>${s}</td><td>${p} → ${y}</td><td>${s<t?'Review':p===y?'Correct':'Wrong'}</td></tr>`)).join('');
+ }
+ cut.oninput=draw;$('#reset').onclick=()=>{cut.value=80;$('#parcelLog').open=false;draw()};draw();
+}
+
 const $=s=>document.querySelector(s),fmt=n=>typeof n==='number'?String(+n.toFixed(5)).replace('-','−'):n;
 const teal='var(--teal)',hot='var(--hot)',muted='var(--muted)',grid='var(--line)';
 function line(x,y,u,v,c=grid,w=1,extra=''){return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${c}" stroke-width="${w}" ${extra}/>`}
@@ -3239,6 +3751,7 @@ const examples={
   "minimax": "5 15 Root A A1 A1L A1R A2 A2L A2R B B1 B1L B1R B2 B2L B2R\n5 11 Root A A1 A1L A1R A2 A2L B B1 B1L B1R\n5 15 Root A A2 A2L A2R A1 A1L A1R B B2 B2L B2R B1 B1L B1R",
   "expectimax": "5 int Archive 9 5\n5 isqrt Archive 3 7/5\n10 int Archive 9 9\n10 isqrt Archive 3 9/5\n20 int Field 17 17\n20 isqrt Archive 3 13/5\n25 int Field 21 21\n25 isqrt Archive 3 3\n26 int Field 109/5 109/5\n26 isqrt Field 77/25 77/25\nRival Archive 9 1",
   "mdp": "1 Sell 4.0 6.0\n2 Sell 4.0 10.8\n3 Start 5.92 14.64\n4 Start 8.224 17.712",
+  "policyIteration": "SS 4 4 Run: 12/5 42/5 -> SR\nSR 4 42/5 Run: 126/25 42/5 -> RR\nRR 45/8 75/8 Run: 45/8 75/8 -> RR",
   "qLearning": "Cash 4.0 2.0\nWalk -1.0 -0.5\nPick 12.0 6.0\nWalk 3.5 1.5\nPack 6.0 3.0\nWalk 3.5 2.5\nPick 0.0 3.0\nWalk 1.25 1.875",
   "bayesNet": "None 1 1/5\n1 None 1/2\n1 1 1/5\n0 1 None",
   "elimination": "ABH [(4, 2), (4, 2), (4, 2)] 2/3\nAHB [(4, 2), (8, 4), (4, 2)] 2/3\nHAB [(16, 8), (8, 4), (4, 2)] 2/3",
@@ -3246,9 +3759,13 @@ const examples={
   "filtering": "2/5 11/25 8/11\n59/110 287/550 236/287\n1703/2870 6371/14350 1703/6371\n1/2 1/2 1\n1 0 None",
   "particles": "[0, 1, 0, 0] 0.5714285714285714 [0, 1, 0, 1]\n[1, 1, 0, 1] 0.9230769230769231 [1, 1, 1, 1]\n[0, 1, 1, 1] 0.42857142857142855 [0, 0, 0, 0]\n[0, 1, 0, 0] 1.0 [1, 1, 1, 1]\n[1, 1, 1, 1] None None",
   "voi": "70 ('Cover', {'Alarm': 'Cover', 'Clear': 'Cover'}, 0.0, 1.2, -0.5, 'Skip')\n90 ('Cover', {'Alarm': 'Cover', 'Clear': 'Leave'}, 0.72, 1.2, 0.22, 'Buy')\n100 ('Cover', {'Alarm': 'Cover', 'Clear': 'Leave'}, 1.2, 1.2, 0.7, 'Buy')",
+  "logic": "W R ['111'] ['011'] consistent\nW S ['011', '111'] [] consistent\n¬S R [] ['000'] consistent\nR ∧ ¬S S [] [] conflict",
   "ridge": "1 4\n2 1\n6 1",
   "training": "3.0",
-  "dispatch": "[0, 0, 0, 0, 0, 0]\n[0, 0, 1, 2, 0, 0]"
+  "dispatch": "[0, 0, 0, 0, 0, 0]\n[0, 0, 1, 2, 0, 0]",
+  "paired": "ann -0.1529\ntanan +0.0740\nnata +0.1853\nnaan -0.2136\nmean -0.0268\nseeded 1000 -0.1984 0.1296\nexact 256 -0.1833 0.1296",
+  "ablation": "alpha 1: 1.2648 1.2380 gap -0.0268\nalpha 4: 1.2760 1.2906 gap +0.0146\ndiagonal +0.0258\ninteraction +0.0414",
+  "abstention": "0 1.0 [0.3, 0.14285714285714285, 0.6666666666666666] 15 False\n80 0.8 [0.125, 0.0, 0.5] 7 False\n90 0.6 [0.0, 0.0, 0.0] 4 True\n95 0.3 [0.0, 0.0, None] 7 False\n100 0.0 [None, None, None] 10 False"
 };
 
 // Two separate prompts per lesson, never generated from the worked output.
@@ -3302,6 +3819,15 @@ const challenges={
  fitlogits:[
   ['A score gradient is −0.28. The predicted probability is 0.17. Recover the target frequency.',0.45,'Solve gradient = prediction minus target.','0.17 − (−0.28) = 0.45.'],
   ['For one normalized three-class row the first two logit gradients are 0.17 and −0.61. Find the last gradient.',0.44,'Both distributions sum to one.','Gradients sum to zero. Negate the partial sum −0.44.']],
+ abstention:[
+  ['An archive auto-tags 20 photos, including five night shots. Only two tags are wrong, both at night. Each lighting group has a 20% accepted-error limit. By how many percentage points does the night group exceed its limit?',20,'Use accepted night shots as the denominator, then subtract the limit.','Overall error is 2/20 = 10%. At night it is 2/5 = 40%, which exceeds 20% by 20 percentage points. The overall pass cannot override this.'],
+  ['A frozen invoice reader faces its one untouched test. Two accepted errors cost 6 each and four manual reviews cost 1 each. The predeclared total budget is 8. How far over budget is it, even if a new cutoff looks better on these invoices?',8,'Charge for all the reviews and both mistakes before subtracting the budget.','2 × 6 + 4 − 8 = 8 over budget. Report failure. A cutoff picked after seeing these invoices needs a fresh test.']],
+ ablation:[
+  ['An audio team adds a filter and doubles the sample rate. Validation errors fall from 18 to 11. With only the rate doubled they count 8 errors. On these same clips, what is the signed effect of adding the filter at double rate (on minus off)?',3,'Find the two runs at double rate.','11 − 8 = +3 errors. The package saves seven errors but the filter hurts at double rate.'],
+  ['A routing study crosses cache off/on with compression off/on. Each cell needs seeds 5, 7 and 9 on the same validation routes. Each cell has seeds 5 and 7. Only the two cache-on cells also have seed 9. Two extra test runs helped pick compression. How many validation runs are missing from the manifest?',2,'Count missing cell–seed pairs. A test run cannot fill a validation slot.','Both cache-off cells need seed 9. Complete those two runs. The old test influenced a choice, so reserve a fresh holdout for final evaluation.']],
+ paired:[
+  ['Two captioners score the same clips from three independent speakers. Speakers get equal weight. The first speaker has four clips with loss changes −3 each, the second has one at +2 and the third one at +4. What mean change should you report before resampling whole speakers?',1,'Start by putting one paired average on each speaker card.','The cards read −3, +2, +4. Their mean is 1. Pooling clips would reverse the sign and give the first speaker four votes.'],
+  ['A team tried nine prompts on a test set of 30 shops and kept the best. They now freeze two systems and collect eight untouched independent shops with five receipts each. To compare equal-shop loss, how many paired shop cards go into each bootstrap draw?',8,'Which shops are still held out? Keep receipts from one shop together.','The first 30 shops became development data. Draw eight new-set shop IDs with replacement and take both systems’ scores together. The 40 receipts are not 40 independent shops.']],
  benchmark:[
   ['A short word costs 6 nats across 2 events. A long one costs 9 across 8. What is pooled loss in nats per event?',1.5,'Pool totals before dividing.','(6 + 9) / (2 + 8) = 1.5, not the mean of the two rates.'],
   ['Ten tokens average 2 nats. Remove a two-token word averaging 5 nats. What is the remaining mean?',1.25,'Remove both its total cost and token count.','(20 − 10) / 8 = 1.25 nats per token.']],
@@ -3362,6 +3888,9 @@ const challenges={
  mdp:[
   ['Two turns remain. A lab can take 6 credits now and finish, or pay 2 now to calibrate. Calibration guarantees 18 credits next turn and then ends. At γ = 0.5, what is the optimal return today?',7,'The cost is immediate. Only the later receipt is discounted.','Calibration gives −2 + 0.5 × 18 = 7, beating 6. With just one turn the receipt falls outside the deadline.'],
   ['A sensor earns 3 on every transition back to the same state, starting now. It runs forever with γ = 0.75. What is its infinite discounted value?',12,'After one reading the same stream starts again one step later.','V = 3 + 0.75V, so 0.25V = 3 and V = 12. A finite sum would omit a positive tail.']],
+ policyIteration:[
+  ['A film crew currently wraps at either location, earning 5 at Home or 12 at Lake, once. A trip Home → Lake costs 1 now. At γ = 0.75, by how much does trying the trip and then following the old policy beat wrapping at Home?',3,'Price one trip, then subtract the value of staying with the old rule.','The trip scores −1 + 0.75 × 12 = 8. The improvement margin is 8 − 5 = 3.'],
+  ['A machine currently cycles for 2 per turn forever. At γ = 0.75, retiring instead pays 8 once and ends. With incumbent ties kept, how many states change action in one improvement pass? There is one live state.',0,'Evaluate the cycle before comparing. There is no move after retirement.','V = 2 + 0.75V gives 8. Both actions score 8, so the cycle stays and no letter changes.']],
  qLearning:[
   ['A delivery estimate is 8. The final drop incurs a penalty of 4 (reward −4), ending the episode. Tomorrow’s starting state has value 20. With α = 0.25 and γ = 0.9, what is the updated estimate?',5,'Does the next episode count as a continuation?','The terminal target is −4. Ignore tomorrow. Move a quarter of the way from 8 to −4: 8 − 3 = 5.'],
   ['A vendor starts with Q(Stall, Sell) = 2. Two separate sales end their episodes with noisy rewards 18 then 2. With constant α = 0.5, what is the estimate after both sales?',6,'Use the first update as the starting point for the second.','Halfway from 2 to 18 is 10. Halfway from 10 to 2 is 6. The last reward has more weight than the first.']],
@@ -3371,6 +3900,10 @@ const challenges={
  elimination:[
   ['A timetable has factors f(T,R), g(R,S), h(R,D), k(S). T has 3 values, R has 4, S has 2, and D is observed. Restrict D, then eliminate R first. How many cells are in the joined table just before summing?',24,'Take the union of the axes of factors containing R. Count R once and omit the fixed axis.','The inputs use TR, RS and R. The product on TRS has 3 × 4 × 2 = 24 cells. Only after summing does it shrink to six.'],
   ['A fair coin selects machine A or B. Their chances of high heat are 0.8 and 0.2. A lamp lights with probability 0.75 at high heat and 0.25 otherwise, regardless of machine. It lights. Sum away heat. What percent chance was A selected?',65,'For each machine combine both heat paths, then use the equal priors and normalize.','A gives 0.8 × 0.75 + 0.2 × 0.25 = 0.65. B gives 0.35. The masses are 0.325 and 0.175. Divide the first by 0.5 to get 65%.']],
+ logic:[
+  ['A library robot knows that a hold H implies a notice N, and a return T also implies N. It observes N. Over H,T,N how many countermodels are there to the hypothesis H?',2,'Fix the notice true and the hold false. Which bit can still vary?','With N true, both rules pass. H must be false to defeat the query. T is free, so 001 and 011 are countermodels.'],
+  ['A kiln log asserts hot H, H → fan F, F → vent V, and ¬V. How many models of the log exist before you ask whether a tile cracked?',0,'Start with H and follow each arrow. Compare the last result with the reading.','H forces F, which forces V against ¬V. No assignment survives. Both cracked and not cracked follow vacuously; neither is a useful diagnosis.']
+ ],
  voi:[
   ['A shipment has a 30% chance of delay. A delay costs 20 points; paying 5 to expedite prevents it. An alert occurs 40% of the time. Delay risk is 60% after an alert, 10% otherwise. You can buy this report for 0.80 before deciding. What is the net gain in points over acting now?',1,'Compare the cheaper action now with the cheaper action for each report. Include the fee once.','Expedite now costs 5 versus 6. After an alert expedite for 5; otherwise accept expected loss 2. The report plan costs 0.4 × 5 + 0.6 × 2 + 0.80 = 4. Net gain: 1.'],
   ['A stall can bake one extra batch or stop for zero extra profit. Baking gains 24 points if demand is high (25% chance) and loses 4 otherwise. How many points is knowing demand perfectly before baking worth, relative to the best uninformed plan?',3,'Find the better fixed plan first. Then let the plan depend on actual demand.','Bake now: 0.25 × 24 − 0.75 × 4 = 3 beats zero. With perfect knowledge bake only on high days for 6 on average. EVPI is 6 − 3 = 3, not 6.']
@@ -3631,6 +4164,28 @@ function searchProject(l,d){
  }
 }
 
+function orchardProject(l,d){
+ if(l.id!=='qLearning')return;
+ if(d===1||d===4){
+  $('#read').insertAdjacentHTML('beforeend','<p><button id="openOrchard">Offline project · Run the orchard →</button></p>');
+  $('#openOrchard').onclick=()=>jump(pos(),3);
+ }else if(d===3){
+  $('#read').insertAdjacentHTML('afterbegin',`<section class="kit" aria-labelledby="orchardTitle">
+   <div class="eyebrow">Decision project · Offline · Python 3.9+</div>
+   <h2 id="orchardTitle">Would you still walk after a frost?</h2>
+   <p>Replace the eight fixed observations with 400 days you control. One worker gets the harvest odds. The other sees a basket only after choosing Pick. Which job will each take tomorrow?</p>
+   <a class="kitStart" download="orchard-starter.zip" href="data:application/zip;base64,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">Download orchard starter ZIP ↓</a>
+   <ol><li>Unzip, read README.md and predict both decisions in REPORT.md. Keep the declared protocol: 30% uniform exploration versus none, seeds 17 and 18.</li>
+   <li>Edit <code>agent.py</code>. Run <code>python3 -m unittest -v</code>, then <code>python3 experiment.py</code>. Compare expected credits, not just the largest estimate.</li>
+   <li>Freeze your choices before <code>python3 experiment.py --transfer</code>. What did frost cost? Compare replanning with learning from scratch.</li></ol>
+   <p class="small">Keep your code and required report locally: decision, score, failure and reproduction steps. Tests check code only. This page does not collect or grade the report.</p>
+   <details id="orchardSolution"><summary>After your run · compare a reference</summary>
+   <p>Extract into a separate folder. Compare a single update before comparing the whole season.</p>
+   <a download="orchard-reference.zip" href="data:application/zip;base64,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">Download orchard reference ZIP ↓</a></details>
+  </section>`);
+ }
+}
+
 function resultLabel(id,kind){
  const r=outcome(state,id,kind),item=itemFor(state,id,kind);
  const parts=[];
@@ -3834,6 +4389,7 @@ function mountLab(l,i,d){
  else if(l.id==='minimax')minimaxLab();
  else if(l.id==='expectimax')expectimaxLab();
  else if(l.id==='mdp')mdpLab();
+ else if(l.id==='policyIteration')policyLab();
  else if(l.id==='qLearning')qLab();
  else if(l.id==='bayesNet')netLab();
  else if(l.id==='elimination')veLab();
@@ -3841,6 +4397,10 @@ function mountLab(l,i,d){
  else if(l.id==='filtering')fanLab();
  else if(l.id==='particles')particleLab();
  else if(l.id==='voi')voiLab();
+ else if(l.id==='logic')logicLab();
+ else if(l.id==='paired')pairedLab();
+ else if(l.id==='ablation')ablationLab();
+ else if(l.id==='abstention')abstentionLab();
  else if(l.id==='partials')partialLab();
   else if(l.id==='reverse'||l.id==='neuron')neuralLab(l);
  else if(l.id==='xor')xorLab(l);
@@ -3879,7 +4439,7 @@ function render(){const l=current(),i=pos(),d=state.depth;document.title=l.short
  if(d===2)$('#read').innerHTML=`<details><summary>Refresh the prerequisite</summary><p>${extension[1]}</p></details>`+l.derivation+`<h2>Check the assumption</h2><p>${l.trap}</p><details><summary>Go deeper</summary>${extension[2]}</details>`+references(l);
  if(d===3){codePanel(l);$('#read').innerHTML=`<h2>Run it yourself</h2><p>Predict the output first. Compare it with the recorded run, then copy the program into a local Python 3 file. Change one input and explain the difference.</p><details><summary>New to Python?</summary><p>Save the copied text as <code>trial.py</code>. In Terminal, type <code>python3 </code> followed by a space, drag the file into the window, then press Return. The page does not run your edits.</p></details>`+references(l)}
  if(d===4){assessment(l);$('#lab').innerHTML=`<h2>${i===lessons.length-1?'Defend your design':'Reasoning checklist'}</h2><ol><li>State your assumption before calculating.</li><li>Trace a new input by hand, including units.</li><li>Give a counterexample and a test that would catch it.</li></ol><p class="small">Only the number is graded. Review your explanation independently.</p>${i===lessons.length-1?'<p>Compare the learned and zero estimates. Report training loss, route cost and nodes removed. Reverse the tie order. Which part of your result survives?</p>':''}`}
- contextProject(l,d);searchProject(l,d);characterProject(l,d);if(l.id==='reverse')autodiffProject(d);
+ contextProject(l,d);searchProject(l,d);orchardProject(l,d);characterProject(l,d);if(l.id==='reverse')autodiffProject(d);
  if(l.id==='function'&&d===3)$('#read').insertAdjacentHTML('beforeend',`<section class="kit"><h2>Can you calibrate a balance?</h2><p>A cup with 2 mL of liquid weighs 11 g. With 5 mL it weighs 17 g. Predict the reading at 7 mL before opening the file. Which part is measured in grams, and which in grams per mL?</p><p>Run <code>python3 measurement.py</code>. Expect the first assertion to fail. The file walks you through indexing pairs, finding a rate and offset, then looping over new volumes. Fill both gaps and write a test that catches a missing cup. Keep your work separately; this is practice, not graded.</p><a class="kitStart" id="measurement" download="measurement.py" href="data:text/plain;base64,IiIiQmFsYW5jZSBjYWxpYnJhdGlvbiDigKIgc2F2ZSBhIGNvcHksIGVkaXQgaXQsIHJ1biBweXRob24zIG1lYXN1cmVtZW50LnB5LgoKQSBiYWxhbmNlIHJlYWRzIHRoZSBtYXNzIG9mIGFuIGVtcHR5IGN1cCBwbHVzIGEgc2FtcGxlLiBBc3N1bWUgdGhlIHNhbWUKbnVtYmVyIG9mIGdyYW1zIHBlciBtTCB0aHJvdWdob3V0IG9uZSBydW4uIEVhY2ggcGFpciBpcyAobUwsIGdyYW1zKS4KCjEuIEJlZm9yZSBjb2RpbmcsIHByZWRpY3QgdGhlIHJlYWRpbmcgYXQgNyBtTCBmb3IgdGhlIGZpcnN0IGN1cC4gV3JpdGUgdW5pdHMuCjIuIFN1YnRyYWN0IHRoZSB0d28gY2FsaWJyYXRpb24gcmVhZGluZ3MsIHRoZW4gZGl2aWRlIGJ5IHRoZSBjaGFuZ2UgaW4KICAgdm9sdW1lIHRvIGdldCBncmFtcyBwZXIgbUwuIFdvcmsgYmFja3dhcmRzIGZyb20gZWl0aGVyIHJlYWRpbmcgdG8gZmluZAogICB0aGUgZW1wdHkgY3VwJ3MgZ3JhbXMuIE5laXRoZXIgdm9sdW1lIGhhcyB0byBiZSB6ZXJvLgozLiBSZXBsYWNlIGJvdGggVE9ET3MuIFVzZSBhIGZvciBsb29wIHRvIGJ1aWxkIGEgbGlzdCBpbiByZXF1ZXN0IG9yZGVyLgogICBBbiBhc3NlcnRpb24gc3RvcHMgdGhlIHByb2dyYW0gaWYgaXRzIGNvbmRpdGlvbiBpcyBmYWxzZS4gSWYgeW91IGZhaWwsCiAgIHByaW50IHRoZSB2YWx1ZXMgYW5kIHRoZWlyIHVuaXRzIGJlZm9yZSBjaGFuZ2luZyB5b3VyIGVxdWF0aW9uLgo0LiBBZGQgYW4gYXNzZXJ0aW9uIGZvciBhIGRpZmZlcmVudCBsaXF1aWQuIEdpdmUgYW4gaW5wdXQgdGhhdCBjYXRjaGVzCiAgIGEgcHJvZ3JhbSB0aGF0IGZvcmdldHMgdGhlIGN1cC4gRXhwbGFpbiB3aHkgdGhhdCBpbnB1dCB3b3Jrcy4KIiIiCgoKZGVmIHByZWRpY3QoY2FsaWJyYXRpb24sIHZvbHVtZXNfbWwpOgogICAgZmlyc3QgPSBjYWxpYnJhdGlvblswXSAgIyBpbmRleCAwIHNlbGVjdHMgdGhlIGZpcnN0IHBhaXIKICAgIHNlY29uZCA9IGNhbGlicmF0aW9uWzFdCiAgICAjIGZpcnN0WzBdIGlzIG1MOyBmaXJzdFsxXSBpcyBncmFtcwogICAgIyBUT0RPOiBjYWxjdWxhdGUgZ3JhbXNfcGVyX21sIGFuZCBjdXBfZyBmcm9tIGJvdGggcGFpcnMKICAgIHJlYWRpbmdzX2cgPSBbXQogICAgZm9yIG1sIGluIHZvbHVtZXNfbWw6CiAgICAgICAgIyBUT0RPOiByZXBsYWNlIHBhc3Mgd2l0aCByZWFkaW5nc19nLmFwcGVuZCh5b3VyIGV4cHJlc3Npb24pCiAgICAgICAgcGFzcwogICAgcmV0dXJuIHJlYWRpbmdzX2cKCgppZiBfX25hbWVfXyA9PSAnX19tYWluX18nOgogICAgY3VwID0gWygyLCAxMSksICg1LCAxNyldCiAgICBhc3NlcnQgcHJlZGljdChjdXAsIFs3LCAwLCAyXSkgPT0gWzIxLCA3LCAxMV0sICdjaGVjayByYXRlLCBjdXAgYW5kIG9yZGVyJwogICAgYXNzZXJ0IHByZWRpY3QoWyg2LCAxNCksICgyLCA4KV0sIFs0LCA0LCAwXSkgPT0gWzExLCAxMSwgNV0sICduZXcgY3VwIGFuZCBsaXF1aWQnCiAgICBhc3NlcnQgcHJlZGljdChjdXAsIFtdKSA9PSBbXSwgJ25vIHZvbHVtZXMgbWVhbnMgbm8gcmVhZGluZ3MnCiAgICBwcmludCgnVGhyZWUgY2hlY2tzIHBhc3NlZC4gQWRkIHlvdXIgb3duIGNvdW50ZXJleGFtcGxlLicpCg==">Download Python starter</a></section>`);
  save();
  $('footer').innerHTML=`${i||d?'<button id="back">← Back</button>':'<span>Start here · No prerequisites</span>'}<button id="next" class="go">${d===4?i===lessons.length-1?'Review from start':'Next: '+lessons[i+1].short:['Explore','See the math','Read the code','Test yourself'][d]} &nbsp; →</button>`;
