@@ -1,4 +1,10 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Intelligence Lab</title><style>#graph.normGrid{font:13px/1.55 var(--mono);max-height:none;margin-bottom:10px}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Intelligence Lab</title><style>#graph.examGrid{max-height:none;font:14px/1.5 var(--mono);margin:10px 0;color:var(--teal)}
+.examRow{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--ink)}
+.examRow b{width:20px}.examRow span{flex:1;text-align:center;line-height:34px;border-radius:7px;background:var(--paper)}
+.examRow .single{background:var(--teal);color:var(--paper);font-weight:bold}.examRow .gone{background:transparent;color:var(--muted);border:1px dashed var(--line);line-height:32px}
+.examRow small{width:62px;text-align:right}.examGrid~* #trace{min-height:4.4em;margin-top:6px}
+#controls:has(#csEvent) .actions button{padding-inline:7px}
+#graph.normGrid{font:13px/1.55 var(--mono);max-height:none;margin-bottom:10px}
 .normGrid table{width:100%;text-align:right;border-spacing:0 4px;font-variant-numeric:tabular-nums}
 .normGrid td,.normGrid th{padding:1px 2px}.normGrid th{font:600 12px system-ui}
 .normGrid i{display:block;height:3px;border-radius:3px;margin-left:auto}
@@ -33,7 +39,37 @@ main{flex:1;min-width:0;padding:0 clamp(26px,4.25vw,86px) 52px}.sheet{max-width:
 .line{justify-content:space-between;font-size:15px;letter-spacing:-.2px}.quiet{font-size:13px;color:var(--teal)}#lab .eq{font-size:21px;margin:0 0 5px}#lab .task{display:none}#graph{display:block;width:100%;height:auto;max-height:325px;font:14px var(--mono);overflow:visible}#graph text{fill:currentColor}#graph .price{paint-order:stroke;stroke:var(--pale);stroke-width:6px;stroke-linejoin:round}#car{transition:transform .45s cubic-bezier(.22,.76,.21,1)}#stats{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 0;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--teal) 12%,transparent);font-size:13px;color:var(--muted)}#stats strong{display:block;color:var(--ink);font-weight:620;font-size:19px;font-variant-numeric:tabular-nums;letter-spacing:-.45px}#stats strong.hot{color:var(--hot)}#trace{font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.45;overflow-wrap:anywhere}#controls label{display:grid;grid-template-columns:1fr auto;align-items:center;margin:6px 0;font-weight:530;font-size:14px}#controls input{width:100%;grid-column:1/-1;margin:0;height:29px}output{font:600 14px var(--mono);color:var(--teal)}#trips{gap:6px}#trips button{flex:1;padding:9px 4px;font-size:14px;border-color:transparent}#trips button[aria-pressed=true]{background:var(--ink);color:var(--paper)}#fit{width:100%;margin-top:7px}#lab h2{margin-top:10px}#lab li{margin-bottom:8px}#lab ol{padding-left:20px}pre{padding:16px 14px;background:#10192b;color:#e2edff;font:13px/1.8 var(--mono);border-radius:9px;overflow:auto;tab-size:4}body[data-layer='3'] #spread{grid-template-columns:1fr minmax(0,1.35fr)}dialog{width:min(540px,94%);padding:24px;background:var(--paper);color:var(--ink);border-radius:16px;border:1px solid var(--line)}dialog::backdrop{background:#10192b66}dialog form{float:right}dialog h2{margin-top:6px}textarea{background:var(--soft);padding:12px;border:1px solid var(--line);border-radius:8px;resize:vertical;display:block;width:100%;margin:10px 0}dialog label{font-size:14px}
 @media(max-width:1100px){nav{position:fixed;left:0;z-index:3;box-shadow:12px 22px 32px #111d321a;width:min(86vw,296px)}.brand{min-width:0}#crumb{margin-left:6px}}
 @media(max-width:825px){main{padding:0 clamp(17px,5vw,42px) 32px}#crumb{display:none}.sheet{max-width:630px}#spread,body[data-layer='3'] #spread{display:flex;flex-direction:column;align-items:stretch}#lead{order:1}#read{order:3}#lab{position:static;order:2;margin:7px 0 14px;padding:13px 19px 18px}body[data-layer='2'] #read,body[data-layer='4'] #read{order:1}body[data-layer='4'] #lab{margin-top:22px}#depth{margin-bottom:26px;justify-content:space-between;gap:5px}#graph{max-height:252px}h1{font-size:clamp(34px,6vw,46px);margin:8px 0 15px}.predict{margin:0;padding-top:5px;border:0}footer{margin-top:24px}header{padding:0 14px 0 6px}#controls label{display:flex;justify-content:space-between;flex-wrap:wrap}button,select{min-height:44px}}
-@media(max-width:500px){:root{--bar:55px}header{padding:0 6px}.tools button span,footer span{display:none}.tools button:first-child{padding:5px}.tools,.brand{gap:3px}.brand{font-size:16px}.brand>svg{width:27px;margin-right:4px}#depth button{font-size:13px;padding:13px 0}#depth{margin-bottom:20px}#lab{padding:10px 14px 15px}#stats{padding:6px 0}#stats strong{font-size:16px}#graph{font-size:16px}article{font-size:16px}footer .go{padding-inline:13px}.actions button{padding:8px}#back{white-space:nowrap;padding:5px}#trace{font-size:12px}#lab .line button{min-height:35px}}@media(max-height:815px){#lab{position:static}}@media(prefers-reduced-motion:reduce){#car{transition:none}}</style></head><body>
+@media(max-width:500px){:root{--bar:55px}header{padding:0 6px}.tools button span,footer span{display:none}.tools button:first-child{padding:5px}.tools,.brand{gap:3px}.brand{font-size:16px}.brand>svg{width:27px;margin-right:4px}#depth button{font-size:13px;padding:13px 0}#depth{margin-bottom:20px}#lab{padding:10px 14px 15px}#stats{padding:6px 0}#stats strong{font-size:16px}#graph{font-size:16px}article{font-size:16px}footer .go{padding-inline:13px}.actions button{padding:8px}#back{white-space:nowrap;padding:5px}#trace{font-size:12px}#lab .line button{min-height:35px}}@media(max-height:815px){#lab{position:static}}@media(prefers-reduced-motion:reduce){#car{transition:none}}
+#graph.pairTree{max-height:none;font:12px/1.5 var(--mono);color:var(--muted)}
+.pairTree .branches{display:flex;gap:3px;margin:2px 0 6px;color:var(--ink);font-size:14px;text-align:center}
+.branches span{flex:1;padding:3px 0;border-top:2px solid var(--line);background:var(--pale);border-radius:4px}
+.branches u{color:var(--teal);font-weight:700;text-underline-offset:3px}
+.pairTree+#stats strong{font:14px/1.6 var(--mono)}
+.byteNav{margin:8px 0 12px;gap:8px}
+#lab .byteNav button{min-height:44px;flex:1;padding:7px}
+.byteNav button:disabled{opacity:.52;cursor:default}
+#graph.byteBoard{max-height:none;overflow-wrap:anywhere;font:13px/1.6 var(--mono)}
+#byteIds{display:flex;gap:5px;flex-wrap:wrap;margin:7px 0 12px}
+#byteIds>*{padding:4px 6px;border-radius:5px;background:var(--paper);font-size:14px}
+#byteIds u{background:var(--teal);color:var(--paper);text-underline-offset:3px}
+.byteBoard b,.byteBoard+#stats{color:var(--teal)}
+#byteRules{border-top:1px solid var(--line);padding-top:6px;margin-top:8px}
+#graph.headView{max-height:none;font:13px/1.5 var(--mono)}
+.headView table{width:100%;border-collapse:collapse;text-align:right;font:inherit}
+.headView th:first-child{text-align:left}
+.headView td,.headView th{padding:2px 0}
+.headView i{display:block;margin-left:auto;height:4px;background:var(--teal);border-radius:2px}
+.headView tr:nth-last-child(2),.headView+#stats strong{color:var(--teal)}
+.headView+#stats{display:grid;gap:5px;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.4}
+@media(max-width:410px){#graph.headView{font-size:12px}}
+#graph.ntView tr{color:var(--ink)}
+#graph.ntView tr[aria-current]{background:var(--paper);color:var(--teal);font-weight:bold}
+.ntChoice{margin:11px 0 5px;padding-top:8px;border-top:1px solid var(--line);color:var(--teal);font-weight:600}
+.ntLine{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px}
+.ntStrip{position:relative;display:flex;margin:16px 0 12px;text-align:center;background:var(--paper);line-height:30px;border-radius:5px}
+.ntStrip span:nth-child(2){background:var(--teal);color:var(--paper)}
+.ntStrip em{position:absolute;top:-5px;bottom:-5px;border-left:3px solid var(--hot);transform:translateX(-50%)}
+</style></head><body>
 <header><div class="brand"><button id="menu" aria-label="Lesson index" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 22 22" width="21" height="21"><rect x="2" y="3" width="18" height="16" rx="3"/><path d="M8 3v16"/></svg></button><svg aria-hidden="true" width="31" height="31" viewBox="0 0 36 36"><g fill="none" stroke="var(--teal)" stroke-width="3.4" stroke-linecap="round" transform="rotate(33 18 18)"><path d="M6 15v10M12 8v21M18 4v28M24 7v21M30 11v10"/></g></svg>Intelligence Lab</div><span id="crumb"></span><div class="tools"><button id="notes" aria-label="Notebook"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M12 8h4m-4 4h3"/></svg><span>Notebook</span></button><button id="theme" aria-label="Switch appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button></div></header>
 <div id="warning" role="status"></div><div id="page"><nav id="nav" aria-label="Lesson index"></nav><main><div class="sheet"><div id="depth" role="group" aria-label="Depth in this lesson"></div><div id="spread"><article id="lead"></article><aside id="lab" aria-label="Experiment"></aside><article id="read"></article></div><footer></footer></div></main></div>
 <dialog id="journal"><form method="dialog"><button aria-label="Close">✕</button></form><h2>Notebook</h2><details id="evidencePanel"><summary>Review evidence by lesson</summary><div class="small" id="progressSummary"></div></details><p id="noteTitle"></p><label for="memo">My prediction, evidence and conclusions</label><textarea id="memo" rows="9"></textarea><p id="saved" role="status"></p><button id="rescue" hidden>Save unreadable original</button><button id="backup">Export progress</button> <button id="import">Restore…</button><input type="file" id="load" accept=".json" hidden></dialog><script>function bowl(x,h){
@@ -1073,6 +1109,647 @@ function normBackwardLab(){
  $('#controls').oninput=draw;$('#reset').onclick=()=>{normBackwardLab();$('#reset').focus()};draw();
 }
 
+// One prediction at a fixed cut. No statistics or features from other cuts.
+function causalTree(stream,t,left=.5){
+ if(!Number.isInteger(t)||t<8||t>stream.length)throw RangeError('Need eight past symbols');
+ const window=stream.slice(t-8,t);
+ if(!/^[ab]{8}$/.test(window))throw RangeError('Use a or b');
+ const x=Array.from(window,c=>c==='a'?-1:1),levels=[x];
+ const flat=Math.tanh([.25,-.5,.25,.5,-.25,.5,.25,1].reduce((s,w,i)=>s+w*x[i],0));
+ for(const [u,v] of [[left,1],[1,-.5],[.75,1]]){
+  const row=levels[levels.length-1],next=[];
+  for(let i=0;i<row.length;i+=2)next.push(Math.tanh(u*row[i]+v*row[i+1]));
+  levels.push(next);
+ }
+ return {window,levels,tree:levels[3][0],flat};
+}
+const hierarchyLesson={
+ id:'hierarchy',group:'Language models',short:'Hierarchical causal context',title:'When can two distant letters meet?',instrument:'Follow one edit up the tree',formula:'8 → 4 → 2 → 1',
+ intro:'Cover the next letter. You have eight earlier letters: a b b a a b a b. Instead of handing all eight to one neuron, ask four identical readers to summarize adjacent pairs. Two readers summarize those reports, then one combines the last two.',
+ pred:['Flip only the oldest visible letter. How many of the four first reports can change?',['All four, because the readers share weights','Only the first','None until the final step'],1,'The rule is shared, not the inputs. Only the first reader sees that letter. Changing a shared weight instead could change every report.'],
+ base:'Predict at index t, counting from zero. The tape shows older history | last eight | target and future. Only the middle block reaches either model. The two scores are logits for b against a fixed logit of zero for a, not probabilities.',
+ experiment:'Each trial flips one letter on a copy of the tape. Read the edited tree from top to bottom. Underlined cells changed from the original. Each row gives its shape and how many original letters one cell can see. Both score lines compare original → edited with the same settings.',
+ task:'At t = 9, compare t−8 with t−9. Flip the target, then move the cut forward: when does that letter become legal? The edit menu is relative to t, so select t−1 to follow the old target. Finally flip t−8 with left weight zero. Which model still notices?',
+ heading:'Double the span, halve the positions',
+ derivation:`<p>At reset the tape is b | abbaabab | abbaba. To predict x₉, take indices 1 through 8, oldest first. In Python notation that is x[t−8:t]. We require eight past symbols and never pad from the future. Map a to −1 and b to +1.</p>
+ <h3>One rule per level</h3><p>At each level concatenate neighbors in order. Use one pair of weights for every position j at that level, with no bias. The left child is older. Number children from zero.</p>
+ <div class="eq">h′ⱼ = tanh(u h₂ⱼ + v h₂ⱼ₊₁)<br>(u, v): (0.5, 1) → (1, −0.5) → (0.75, 1)</div>
+ <p>The first ab gives tanh(−0.5 + 1) ≈ 0.4621. The reversed pair ba gives −0.4621. Every ab gives the same report. The first two reports meet at tanh(0.4621 + 0.2311) ≈ 0.6000. The other half gives 0.2270. The final score is about 0.5896.</p>
+ <h3>What exactly changes shape?</h3><p>Write [batch, positions, channels]. Pairing rearranges values without mixing them. A shared matrix [2C, D] maps each ordered pair of C-channel vectors to D features, followed by tanh. Here C = D = 1.</p>
+ <div class="eq">[B,8,1] → [B,4,2] → [B,4,1]<br>→ [B,2,2] → [B,2,1]<br>→ [B,1,2] → [B,1,1]</div>
+ <p>The receptive field is the set of inputs that could affect a cell. Each parent joins two disjoint, adjacent spans. Starting at one letter, the span doubles to 2, 4, then 8. The oldest and newest meet only at the root. Sharing changes the number of weights, not which letters feed each node.</p>
+ <h3>Same window, different constraints</h3><p>A flat context model concatenates all eight scalars and applies one [8,1] matrix and tanh. All letters meet immediately. Its weights in order are 0.25, −0.5, 0.25, 0.5, −0.25, 0.5, 0.25, 1. At reset the dot product is 0.5, giving 0.4621.</p>
+ <p>The tree uses six distinct weights across seven calls, versus eight weights in one flat call. It reuses local patterns but must compress each pair before seeing the other pairs. Neither untrained score tells us which would fit data better.</p>
+ <h3>Why the cut matters</h3><p>Both scores are functions only of the slice. Equal slices give identical leaves and therefore identical parents at every level. Fitting normalization statistics on the whole tape first would break that argument: even a legal leaf could depend on a future letter. This experiment uses no such statistics.</p>
+ <p>This is K6-style hierarchical grouping for one prediction, not full WaveNet. We recompute a shrinking tree per cut rather than running a stack of dilated causal convolutions across time. There are no gates, residual paths or skip connections. The chapter links are navigation pointers from the local index, not a lecture reproduction; the weights and examples are original.</p>`,
+ trap:'A zero score change does not prove exclusion. A zero left weight can silence a legal input. Check the slice and the intermediate reports, then restore a nonzero weight as a positive control.',
+ code:`from math import tanh
+
+def predict(s, t, left=0.5):
+    if not 8 <= t <= len(s):
+        raise ValueError('Need eight past symbols')
+    window = s[t-8:t]
+    x = [{'a': -1, 'b': 1}[c] for c in window]
+    weights = [.25, -.5, .25, .5, -.25, .5, .25, 1]
+    flat = tanh(sum(w*z for w, z in zip(weights, x)))
+    rows = [x]
+    for u, v in [(left, 1), (1, -.5), (.75, 1)]:
+        x = [tanh(u*a + v*b) for a, b in zip(x[::2], x[1::2])]
+        rows.append(x)
+    return rows, flat
+
+s, t = 'babbaabababbaba', 9
+rows, flat = predict(s, t)
+print(s[t-8:t])
+for row in rows:
+    print(len(row), [round(z, 5) for z in row])
+print('flat', round(flat, 5))
+assert [len(r) for r in rows] == [8, 4, 2, 1]
+assert predict(s[:t], t) == (rows, flat)
+for i in range(len(s)):
+    flip = 'b' if s[i] == 'a' else 'a'
+    other, score = predict(s[:i] + flip + s[i+1:], t)
+    inside = t-8 <= i < t
+    assert (other[-1] != rows[-1]) == inside
+    assert (score != flat) == inside`,
+ codeGuide:'Run in Python 3. The loop flips each position separately at the default weights. Move t to 12. Then try including the target by shifting both slice bounds right by one. Which test fails even though the full tape still supplies eight letters?',
+ question:'A model takes 32 past symbols. After two rounds of non-overlapping adjacent pairing, how many original symbols can one output cell see?',answer:'4',hint:'Start with one symbol per leaf. Each round joins two disjoint spans.',why:'One pair covers two symbols. A pair of those summaries covers four. The total window is not the span of a single cell yet.',
+ transfer:'How would you distinguish a silent input path from a future letter that never entered the model?',
+ sources:[['Karpathy · K6 · 19:37 · eight-symbol context (chapter pointer)','https://youtu.be/t3YJ5hKiMQ0?t=1177'],['K6 · 21:41 · implementation (chapter pointer)','https://youtu.be/t3YJ5hKiMQ0?t=1301'],['K6 · 47:48 · dilated causal convolutions (chapter pointer)','https://youtu.be/t3YJ5hKiMQ0?t=2868'],['van den Oord et al. · WaveNet §§2.1–2.4 · architecture contrast','https://arxiv.org/pdf/1609.03499']]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='normBackward')+1,0,hierarchyLesson);
+extensions.hierarchy=['One changed symbol has one path up this tree. A shared weight has many uses. The two edits test different things.',
+ 'Concatenation keeps order. A two-entry row times a two-by-one column gives one weighted sum. Apply tanh to that sum, not to each product.',
+ `<h3>What if every tanh were removed?</h3><p>Expand the sums. Each letter now has an effective flat weight equal to the product along its path. The oldest gets 0.5 × 1 × 0.75. Its neighbor gets 1 × 1 × 0.75. Every sibling pair has that same left-to-right ratio when the denominator is nonzero. A free flat row need not obey that constraint. With tanh between levels you cannot collapse the tree by multiplying weights alone.</p>`,
+ 'If the first and last letters both affect the final score, why can neither alter the other’s first report?'];
+
+function hierarchyLab(){
+ const tape='babbaabababbaba';
+ $('#lab').innerHTML=`<div class="line"><b>One-letter probe</b><button class="quiet" id="reset">Reset</button></div>
+ <div aria-live="polite"><div id="trace"></div><div id="graph" class="pairTree"></div><div id="stats"></div></div>
+ <div id="controls">${range('treeCut','Predict at t',9,12,1,9)+choose('treeFlip','Flip on copy',[-8,-7,-6,-5,-4,-3,-2,-1,-9,0,1,2].map(d=>[d,d===0?'t · target':d>0?'t+'+d+' · future':'t−'+(-d)+(d===-9?' · older':'')]))+range('treeLeft','Shared left weight · level 1',0,1,.25,.5)}</div>`;
+ const cut=$('#treeCut'),left=$('#treeLeft');
+ for(const input of [cut,left])input.closest('label').htmlFor=input.id;
+ function draw(){
+  for(const input of [cut,left])input.previousElementSibling.value=input.value;
+  const t=+cut.value,i=t+(+$('#treeFlip').value),w=+left.value;
+  const edit=tape.slice(0,i)+(tape[i]==='a'?'b':'a')+tape.slice(i+1);
+  const a=causalTree(tape,t,w),b=causalTree(edit,t,w);
+  const split=s=>[s.slice(0,t-8),s.slice(t-8,t),s.slice(t)].join(' | ');
+  $('#trace').innerHTML=`Original: ${split(tape)}<br>Edited: ${split(edit)}<br>Index ${i}: ${tape[i]} → ${edit[i]} · ${a.window===b.window?'outside':'inside'} [${t-8}, ${t})`;
+  $('#graph').innerHTML=b.levels.map((row,k)=>`<div>[1,${row.length},1] · span ${2**k}</div><div class="branches">${row.map((x,j)=>`<span>${x!==a.levels[k][j]?'<u>':''}${k?x.toFixed(3):b.window[j]}${x!==a.levels[k][j]?'</u>':''}</span>`).join('')}</div>`).join('');
+  $('#stats').innerHTML=['tree','flat'].map(key=>`<span>${key} · before → after<strong>${a[key].toFixed(4)} → ${b[key].toFixed(4)}</strong></span>`).join('');
+ }
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{hierarchyLab();$('#reset').focus()};draw();
+}
+
+// A trace is a sequence of immutable-by-convention snapshots. One rule per pass.
+function bytePairs(ids){
+ const counts=new Map();
+ for(let i=1;i<ids.length;i++){
+  const a=ids[i-1],b=ids[i],key=a+','+b;
+  if(!counts.has(key))counts.set(key,{a,b,n:0});
+  counts.get(key).n++;
+ }
+ return [...counts.values()].sort((x,y)=>y.n-x.n||x.a-y.a||x.b-y.b);
+}
+function mergeBytes(ids,{a,b,id}){
+ const result=[];
+ for(let i=0;i<ids.length;){
+  if(ids[i]===a&&ids[i+1]===b){result.push(id);i+=2}
+  else result.push(ids[i++]);
+ }
+ return result;
+}
+function restoreBytes(ids,rules){
+ const vocab=Array.from({length:256},(_,i)=>[i]);
+ for(const {a,b,id} of rules)vocab[id]=vocab[a].concat(vocab[b]);
+ return Uint8Array.from(ids.flatMap(i=>vocab[i]));
+}
+function byteTrace(text,frozen=null,budget=3){
+ const bytes=[...new TextEncoder().encode(text)],frames=[],training=frozen===null;
+ let ids=bytes,rules=training?[]:frozen;
+ while(true){
+  const counts=bytePairs(ids);
+  let next;
+  if(training&&counts.length&&rules.length<budget){
+   const {a,b}=counts[0];next={a,b,rank:rules.length+1,id:256+rules.length};
+  }else if(!training){
+   next=rules.find(r=>counts.some(p=>p.a===r.a&&p.b===r.b));
+  }
+  const raw=restoreBytes(ids,rules);
+  const decoded=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
+  const exact=decoded===text&&bytes.length===raw.length&&bytes.every((b,i)=>b===raw[i]);
+  frames.push({text,training,bytes,ids,rules,counts,next,decoded,exact});
+  if(!next)break;
+  if(training)rules=rules.concat(next);
+  ids=mergeBytes(ids,next);
+ }
+ return {frames,ids,rules};
+}
+const tokenizerLesson={
+ id:'tokenizer',group:'Language models',short:'Byte-pair tokenization',title:'How many tokens are in a smile?',instrument:'Build a tiny dictionary',formula:'text → bytes → IDs',
+ intro:'A reader sees one smile: 🙂. A computer can name it with one Unicode number, U+1F642. To store that number in UTF-8 takes four bytes. Imagine a model whose only vocabulary so far is one token for each possible byte.',
+ pred:['Before we teach it any shortcuts, how many token positions does 🙂 occupy?',['One, for the symbol','Four, one per byte','Two, one per pair'],1,'A byte starts as its own ID. A pair needs a learned rule before it can share a position.'],
+ base:'A token is an integer address into a vocabulary. At first, IDs 0 through 255 each stand for one byte. Byte pair encoding (BPE) gives a frequent pair a new address. It shortens the list the model sees without throwing away the bytes.',
+ experiment:'Step through training, then encode a different string with the same dictionary. The dots inside each pair separate IDs. Counts include overlapping neighbors. Break ties by smaller left ID, then smaller right ID. When encoding, use the earliest available rank instead of the count. Underlines show the slots that will actually merge, scanning from the left without reuse.',
+ task:'In the tie example, bc appears first. Why does ab win? Advance to Encode. Now bc is more frequent. Predict which pair gets the shared b. Then try Unicode: why does the smile survive without a rule of its own?',
+ heading:'Count to learn. Use ranks to read.',
+ derivation:`<h3>Three different lengths</h3><p>A code point is a number in the Unicode system. UTF-8 represents each Unicode scalar value with one to four bytes. For é🙂é the code points are U+00E9, U+1F642, U+00E9. Here are the bytes in decimal, grouped by code point:</p>
+ <div class="eq">195 169 | 240 159 153 130 | 195 169</div>
+ <p>That is three code points but eight bytes. Merge 195 and 169 everywhere and you have six token IDs. A visible character can itself span multiple code points: e followed by a combining acute accent looks like é but has different bytes. We do not normalize them.</p>
+ <h3>Learn one entry</h3><p>Slide a two-ID window one slot at a time. For a list of length n ≥ 1, the counts must add to n − 1. On bcababc we see bc twice, ca once, ab twice and ba once. Pick the largest count. On ties take the smaller left ID, then the smaller right ID, comparing numbers, not strings or encounter order.</p>
+ <div class="eq">(97, 98) → 256 &nbsp; · &nbsp; rank 1<br>98 99 256 256 99</div>
+ <p>Replace every non-overlapping match from left to right. In aaaaa, aa has four starting positions but only two replacements fit. Count again on the new IDs, including any shortcuts. We allow even a single occurrence and stop after three rules or when no pair remains.</p>
+ <h3>Freeze the order</h3><p>Back on bcababc, all four remaining pairs tie. The smallest starts with 98, so bc becomes 257. That leaves 257 256 256 99. The two pairs starting with 256 beat the one starting with 257. Since 99 is smaller than 256, (256, 99) wins and becomes 258, meaning abc. The training list ends at 257 256 258.</p>
+ <p>Encode abcbcbc from its bytes. Among learned pairs present, choose the lowest rank, replace all its disjoint matches, then look again. Never train on the new text.</p>
+ <div class="eq">a b c b c b c → 256 c b c b c<br>→ 256 c 257 257 → 258 257 257</div>
+ <p>Choosing bc by its new count of three would instead leave a and three copies of 257. Both segmentations can decode correctly. Only one follows the recorded ranks. A model trained on those IDs expects the same rules at inference.</p>
+ <h3>Undo the shortcuts</h3><p>Store each new entry as the bytes of its left child followed by the bytes of its right child. Every replacement preserves their concatenation, so by induction the final bytes match the input. Join all bytes before decoding UTF-8: a single token may end in the middle of a smile.</p>
+ <p>This is one uninterrupted stream of valid Unicode text. We omit regex splitting, special tokens, normalization, malformed-input handling and production details such as efficient pair updates and vocabulary files. These are local IDs, not a production token count. The chapter links are pointers from the local index.</p>`,
+ trap:'A successful round trip cannot catch a wrong merge order. Test the exact token IDs as well as the recovered bytes and text.',
+ code:`from collections import Counter
+
+def merge(xs, pair, token):
+    out, i = [], 0
+    while i < len(xs):
+        if tuple(xs[i:i+2]) == pair:
+            out.append(token)
+            i += 2
+        else:
+            out.append(xs[i])
+            i += 1
+    return out
+
+def train(text, limit=3):
+    xs, rules = list(text.encode('utf-8')), []
+    while len(xs) > 1 and len(rules) < limit:
+        counts = Counter(zip(xs, xs[1:]))
+        pair = min(counts, key=lambda p: (-counts[p], p))
+        xs = merge(xs, pair, 256 + len(rules))
+        rules.append(pair)
+    return rules
+
+def encode(text, rules):
+    xs = list(text.encode('utf-8'))
+    # A pass creates only new pairs containing its new ID.
+    # No earlier rule can mention that ID, so one pass per rank suffices.
+    for token, pair in enumerate(rules, 256):
+        xs = merge(xs, pair, token)
+    return xs
+
+def unpack(ids, rules):
+    vocab = [bytes([i]) for i in range(256)]
+    for a, b in rules:
+        vocab.append(vocab[a] + vocab[b])
+    return b''.join(vocab[i] for i in ids)
+
+for sample, text in [('bcababc', 'abcbcbc'), ('ééé', 'é🙂é')]:
+    rules = train(sample)
+    ids = encode(text, rules)
+    raw = unpack(ids, rules)
+    assert raw == text.encode('utf-8')
+    assert raw.decode('utf-8') == text
+    print(rules)
+    print(text, len(text), len(raw), ids)
+assert encode('abcbcbc', train('bcababc')) == [258, 257, 257]`,
+ codeGuide:'Run with Python 3. Read each output as text, code points, bytes, then IDs. Reverse the pass order while keeping each pair attached to its original ID. Which assertion detects the mistake?',
+ question:'Seven identical byte IDs are in a row. Apply just one rule that joins two of these IDs, everywhere it fits. How many IDs remain after this pass?',answer:'4',hint:'Mark disjoint pairs from the left. Keep the leftover byte.',why:'Six possible starts give only three replacements. Three new IDs and one untouched byte remain.',
+ transfer:'Why should a saved model travel with its tokenizer? Give a case where decoding would not detect a mismatch.',
+ sources:[['Karpathy · K8 · 14:59 · Unicode code points','https://youtu.be/zduSFxRajkE?t=899'],['K8 · 18:15 · byte encodings','https://youtu.be/zduSFxRajkE?t=1095'],['K8 · 23:53 · byte pair encoding','https://youtu.be/zduSFxRajkE?t=1433'],['K8 · 48:23 · encoding new text','https://youtu.be/zduSFxRajkE?t=2903']]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='hierarchy')+1,0,tokenizerLesson);
+extensions.tokenizer=['The text stays fixed. The number of positions depends on which byte sequences the dictionary can name with one ID.',
+ 'A byte holds an integer from 0 to 255. A pair is ordered: (97, 98) names ab, not ba. A rank tells us when a rule was learned.',
+ `<h3>Why can Python skip the recount?</h3><p>A merge only creates new adjacencies touching the fresh token. Earlier rules cannot use that token: it did not exist when they were written. After a left-to-right pass no disjoint match of the chosen pair remains. This lets us visit each rule once in order, skipping absent pairs. The lab searches again for the first applicable rank so you can see the choice.</p>`,
+ 'What would a test miss if it compared only the lengths of the input and decoded text?'];
+
+function tokenizerLab(){
+ const cases=[['bcababc','abcbcbc'],['ééé','é🙂é'],['aaaaa','aaaaaa']];
+ $('#lab').innerHTML=`<div class="line"><b id="bytePhase"></b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${choose('byteCase','Example',[[0,'Tie and rank'],[1,'Unicode'],[2,'Overlap']])}${range('byteFrame','Step',0,7,1,0)}</div>
+ <div class="line byteNav"><button id="byteBack">Back</button><button class="go" id="byteNext">Next merge</button></div>
+ <div aria-live="polite"><div id="trace"></div><div id="graph" class="byteBoard"></div><div id="stats"></div></div>`;
+ const pick=$('#byteCase'),slider=$('#byteFrame'),back=$('#byteBack'),next=$('#byteNext');
+ slider.closest('label').htmlFor=slider.id;
+ let frames;
+ function load(){
+  const [train,probe]=cases[pick.value],fit=byteTrace(train);
+  frames=fit.frames.concat(byteTrace(probe,fit.rules).frames);
+  slider.max=frames.length-1;slider.value=0;draw();
+ }
+ function draw(){
+  const i=+slider.value,f=frames[i],{ids,counts,rules,next:r}=f;
+  slider.previousElementSibling.value=i+' / '+slider.max;
+  back.disabled=i===0;next.disabled=!r&&!f.training;
+  next.textContent=r?'Next merge':f.training?'Encode new text':'Finished';
+  $('#bytePhase').textContent=(f.training?'Train':'Encode')+' · '+f.text;
+  const points=Array.from(f.text,c=>'U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
+  $('#trace').innerHTML=`${points.length} code points · ${f.bytes.length} bytes · ${ids.length} IDs<br>${points.join(' ')}<br>UTF-8 · ${f.bytes.join(' ')}`;
+  const pair=p=>p.a+'·'+p.b;
+  const tiles=[];
+  for(let j=0;j<ids.length;j++){
+   if(r&&ids[j]===r.a&&ids[j+1]===r.b)tiles.push(`<u>${ids[j]} ${ids[++j]}</u>`);
+   else tiles.push(`<span>${ids[j]}</span>`);
+  }
+  $('#graph').innerHTML=`<div id="byteIds">${tiles.join(' ')}</div>
+  <div>Counts · ${counts.map(p=>pair(p)+' ×'+p.n).join(' / ')||'none'}</div>
+  <b>${r?(f.training?'Learn':'Use')+' #'+r.rank+' · '+pair(r)+' → '+r.id:f.training?'Dictionary frozen':'No matching rule'}</b>
+  <div id="byteRules">Ranks${f.training?'':' · frozen'}<br>${rules.map(p=>'#'+p.rank+' &nbsp; '+pair(p)+' → '+p.id).join('<br>')||'No rules yet'}</div>`;
+  $('#stats').textContent=f.exact?'Exact bytes and text ✓ · '+f.decoded:'Round trip failed';
+ }
+ pick.oninput=load;slider.oninput=draw;
+ back.onclick=()=>{slider.stepDown();draw()};next.onclick=()=>{slider.stepUp();draw()};
+ $('#reset').onclick=()=>{pick.value='0';load()};load();
+}
+// A single sequence. Each token selects a fixed feature row, never an ordinal score.
+const headCards={A:[1,1,2],B:[0,1,8],C:[2,1,14],D:[-1,1,-4],E:[2,1,-4]};
+function attentionRows(X,causal=true){
+ const Q=X.map(([a,b])=>[b,2*a]),K=X.map(([a,b])=>[a,b]),V=X.map(x=>[x[2]]);
+ const rows=Q.map((q,i)=>{
+  const dots=K.map(k=>q[0]*k[0]+q[1]*k[1]);
+  const scores=dots.map(d=>d/Math.sqrt(q.length));
+  const masked=scores.map((s,j)=>causal&&j>i?-Infinity:s);
+  const peak=Math.max(...masked),mass=masked.map(s=>Math.exp(s-peak));
+  const total=mass.reduce((a,b)=>a+b,0),weights=mass.map(v=>v/total);
+  const parts=weights.map((w,j)=>w*V[j][0]);
+  return {dots,scores,masked,peak,mass,total,weights,parts,y:parts.reduce((a,b)=>a+b,0)};
+ });
+ return {Q,K,V,rows};
+}
+const attentionLesson={
+ id:'attention',group:'Language models',short:'Causal self-attention',title:'Can tomorrow change today’s reading?',instrument:'Trace one query',formula:'softmax((QKᵀ)/√dₖ + mask) V',
+ intro:'Pin a weather card to a board each morning. Each card has a search request, a tag and a temperature. To estimate conditions on Tuesday, compare Tuesday’s request with each available tag. Give better matches a bigger share of the average. Now imagine replaying the week with all the cards on the board.',
+ pred:['Which rule reproduces Tuesday’s live calculation even if Wednesday’s tag is a perfect match?',['Average everything, then subtract Wednesday’s contribution','Cover Wednesday before dividing up the shares','Give Wednesday a match score of zero'],1,'Cover it first. Otherwise it takes a share away from earlier days, even if we discard its temperature. A score of zero still contributes exp(0) = 1 before normalization.'],
+ base:'Read A, B, C as three token positions. B asks with query (1, 0). The key tags are (1, 1), (0, 1), (2, 1). Multiply matching coordinates and add: B scores A at 1, itself at 0 and C at 2. C wins on similarity but arrives too late.',
+ experiment:'Keep A and B. Divide by √2, then turn the scores into shares with softmax: about 67% and 33%. Mix the values, not the tags: 0.67 × 2 + 0.33 × 8 ≈ 3.98. The row is a summary, not a prediction of a token ID.',
+ task:'Switch to Unmasked. Replace C with E: only the value changes. Which bars move? Now try D, which also changes the key relative to C. Compare both prefix outputs with the original run. Inspect row 3: why can it change even with the mask on?',
+ heading:'One distribution per request',
+ derivation:`<h3>From addresses to features</h3><p>After tokenization, look up a feature row for each ID. For one sequence of T = 3 tokens, stack the rows into X. Here A, B and C are local names, not numbers to multiply.</p>
+ <div class="eq">X [3 × 3]<br>A (1, 1, 2)<br>B (0, 1, 8)<br>C (2, 1, 14)</div>
+ <p>Self-attention means all three roles come from the same sequence. Apply three shared maps to each row x = (a, b, c). A query asks, a key describes what matches, and a value carries the content to send.</p>
+ <div class="eq">Q = XW_Q [3 × 2] → (b, 2a)<br>K = XW_K [3 × 2] → (a, b)<br>V = XW_V [3 × 1] → (c)</div>
+ <p>W_Q and W_K each have shape 3 × 2. W_V is 3 × 1. These maps are hand-set. One head uses one set of maps. This is not a trained GPT: no learned embeddings or projections, position features, residual stack, vocabulary readout or training loop.</p>
+ <h3>Read across, not down</h3><p>QKᵀ multiplies [T × dₖ] by [dₖ × T]. Entry (i, j) asks how well key j matches query i. Swapping them need not give the same result. For B, q₂ = (1, 0), so q₂ · k₁ = 1 × 1 + 0 × 1 = 1. In reverse, q₁ · k₂ = 1 × 0 + 2 × 1 = 2.</p>
+ <div class="eq">QKᵀ [3 × 3]<br>3 &nbsp; 2 &nbsp; 4<br>1 &nbsp; 0 &nbsp; 2<br>5 &nbsp; 4 &nbsp; 6</div>
+ <p>Divide by √dₖ, the square root of the key width, not the sequence length. If the coordinate products are independent with variance one, their sum has variance dₖ. Scaling restores unit variance and helps keep wide dots from forcing near-one-hot shares. It does not guarantee a flat row.</p>
+ <h3>Hide the future before softmax</h3><p>For query i, set scores with j &gt; i to −∞. Keep the diagonal: the model has already read token i when it predicts i + 1. In row 2 the scaled scores are approximately (0.7071, 0, 1.4142).</p>
+ <div class="eq">Masked: (0.7071, 0, −∞)<br>Subtract max: (0, −0.7071, −∞)<br>Exponentiate: (1, 0.4931, 0)<br>Divide by 1.4931:<br>(0.6698, 0.3302, 0)</div>
+ <p>Each row gets its own maximum and denominator. Subtracting the largest allowed score multiplies every legal exponential by the same factor, which cancels. No exponential exceeds one and at least one equals one. The diagonal ensures a nonempty row.</p>
+ <h3>Send the content</h3><div class="eq">Y = weights [3 × 3] V [3 × 1]<br>y₂ ≈ 0.6698 × 2 + 0.3302 × 8<br>+ 0 × 14 ≈ 3.98</div>
+ <p>The result lies between the allowed values. With wider values, reuse the same shares for each output coordinate, yielding [T × dᵥ]. These shares run over input positions, not over the vocabulary.</p>`,
+ trap:'Zeroing a future weight after softmax without renormalizing leaves its score in the denominator. Even a future value of zero can then change the answer.',
+ code:`from math import exp, sqrt
+
+def head(xs, causal=True):
+    keys = [(a, b) for a, b, c in xs]
+    values = [c for a, b, c in xs]
+    out = []
+    for i, (a, b, c) in enumerate(xs):
+        q = (b, 2*a)
+        visible = keys[:i+1] if causal else keys
+        s = [(q[0]*u + q[1]*v)/sqrt(2) for u, v in visible]
+        peak = max(s)
+        mass = [exp(t-peak) for t in s]
+        z = sum(mass)
+        out.append(sum(m/z * values[j] for j, m in enumerate(mass)))
+    return out
+
+x = [(1,1,2), (0,1,8), (2,1,14)]
+edit = x[:2] + [(-1,1,-4)]
+for causal in (True, False):
+    before, after = head(x, causal), head(edit, causal)
+    assert (before[:2] == after[:2]) == causal
+    print('masked' if causal else 'open', round(before[1],4), round(after[1],4))`,
+ codeGuide:'Here the mask is a slice: future keys never enter the sum. Each line prints row 2 before and after replacing C with D. Change the slice to include one extra key. Which assertion catches the leak?',
+ question:'At position 2 of 3, a causal head has scaled scores (−2, −2, 90) and values (−3, 15, 100). What scalar does it return?',answer:'6',hint:'Which two entries survive? Compare their scores.',why:'The 90 is masked before taking the maximum. Equal legal scores split the weight evenly: (−3 + 15) / 2 = 6.',
+ transfer:'Explain why a change to a future key alone can leak through a denominator. How would you detect it?',
+ sources:[['Vaswani et al. · Attention Is All You Need · §§3.2.1–3.2.3','https://arxiv.org/pdf/1706.03762#page=4']]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='tokenizer')+1,0,attentionLesson);
+extensions.attention=['The tag decides how much to take. The reading decides what gets mixed. The mask decides who can participate at all.',
+ 'A dot product pairs matching coordinates, multiplies each pair and sums. Transposing K turns each key row into a column.',
+ `<h3>Why does the entire prefix survive?</h3><p>Suppose two sequences agree through position p. Because our projections operate on one row at a time, every query, key and value through p agrees. For each i ≤ p, only positions 1 through i enter the maximum, denominator and weighted sum. All those inputs agree, so every output through p agrees. This assumes the incoming features themselves contain no future information. A mask cannot undo a leak from an earlier step.</p>`,
+ 'How could an implementation pass a test that edits only future values while still leaking through future keys?'];
+
+function attentionLab(){
+ $('#lab').innerHTML=`<div class="line"><b>One head · A B <span id="lastCard"></span></b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${range('queryRow','Query position',1,3,1,2)}${choose('visibilityMode','Access',[[1,'Masked'],[0,'Unmasked']])}${choose('futureCard','Token 3',[['C','C · original'],['E','E · value only'],['D','D · new key + value']])}</div>
+ <div aria-live="polite"><div id="trace"></div><div id="graph" class="headView"></div><div id="stats"></div></div>`;
+ const row=$('#queryRow'),mode=$('#visibilityMode'),last=$('#futureCard');
+ row.closest('label').htmlFor=row.id;
+ const run=(token,mask)=>attentionRows(['A','B',token].map(id=>headCards[id]),mask);
+ const f=n=>n.toFixed(4);
+ function draw(){
+  const i=+row.value-1,token=last.value,ids=['A','B',token],causal=mode.value==='1';
+  const {Q,K,V,rows}=run(token,causal),r=rows[i];
+  $('#lastCard').textContent=token;row.previousElementSibling.value=`${i+1} · ${ids[i]}`;
+  $('#trace').textContent=`Query ${ids[i]} = (${Q[i]}) · dots ÷ √2 · max ${f(r.peak)} · sum of exponentials ${f(r.total)}`;
+  const line=(label,cells)=>`<tr><th scope="row">${label}</th>${cells.map(c=>`<td>${c}</td>`).join('')}</tr>`;
+  $('#graph').innerHTML=`<table aria-label="Query against each source"><thead><tr><th>Source</th>${ids.map(id=>`<th scope="col">${id}</th>`).join('')}</tr></thead><tbody>
+  ${line('Key',K.map(k=>`(${k})`))}${line('Value',V)}${line('Dot',r.dots)}${line('Scaled',r.scores.map(f))}${line('Visible',r.masked.map(s=>s===-Infinity?'−∞':f(s)))}
+  ${line('Mass',r.mass.map(f))}${line('Share',r.weights.map(w=>`${f(w)}<i style="width:${100*w}%"></i>`))}${line('Share × V',r.parts.map(f))}</tbody></table>`;
+  const compare=mask=>{
+   const before=run('C',mask).rows.slice(0,2),after=run(token,mask).rows.slice(0,2);
+   const same=before.every((v,j)=>v.y===after[j].y),pair=rs=>rs.map(v=>f(v.y)).join(', ');
+   return `<div>${mask?'Masked':'Unmasked'} · ${token==='C'?'baseline':same?'unchanged':'changed'}<br>${pair(before)}${token==='C'?'':' → '+pair(after)}</div>`;
+  };
+  $('#stats').innerHTML=`<strong>Output ${i+1} = ${f(r.y)}</strong><div>Prefix test · outputs 1 and 2 · C → ${token}</div>${compare(true)}${compare(false)}`;
+ }
+ row.oninput=mode.oninput=last.oninput=draw;
+ $('#reset').onclick=()=>{row.value=2;mode.value=1;last.value='C';draw()};$('#reset').onclick();
+}
+
+// One sequence, width three. Switch off contributions, never the skip paths.
+function blockNorm(x){
+ const mean=x.reduce((a,b)=>a+b,0)/x.length;
+ const variance=x.reduce((a,b)=>a+(b-mean)**2,0)/x.length;
+ return {mean,variance,row:x.map(v=>(v-mean)/Math.sqrt(variance+1/3))};
+}
+function blockForward(X,attention=true,ff=true){
+ const first=X.map(blockNorm);
+ const add=(x,y)=>x.map((v,j)=>v+y[j]);
+ return X.map((x,i)=>{
+  function head(q,k,v){
+   const scores=first.map(({row},j)=>j<=i?first[i].row[q]*row[k]:-Infinity);
+   const peak=Math.max(...scores),mass=scores.map(s=>Math.exp(s-peak));
+   const total=mass.reduce((a,b)=>a+b),weights=mass.map(m=>m/total);
+   return {weights,value:weights.reduce((a,w,j)=>a+w*first[j].row[v],0)};
+  }
+  const heads=[head(1,0,2),head(0,2,1)],join=heads.map(h=>h.value),[u,v]=join;
+  const a=attention?[u,v,v-u]:[0,0,0],h=add(x,a),second=blockNorm(h);
+  const [p,q,r]=second.row,hidden=[p-q,q-p,r,-r].map(t=>Math.max(0,t));
+  const [s,t,w,z]=hidden,f=ff?[(s-t)/2,(w-z)/2,(t-w)/2]:[0,0,0];
+  return {x,first:first[i],heads,join,a,h,second,hidden,f,y:add(h,f)};
+ });
+}
+const blockLesson={
+ id:'block',group:'Language models',short:'Transformer block',title:'Who needs to read the other rows?',instrument:'Follow two edits to one row',formula:'H = X + A(LN₁(X)); Y = H + F(LN₂(H))',
+ intro:'Imagine three reporters filing in order. Each keeps a draft. A researcher can quote earlier reports or the current draft. An editor then works on just the revised draft, using the same editing rules for everyone. The editor never opens another file.',
+ pred:['If the first reporter changes a fact, how could the second editor’s work change?',['It cannot: the editor works alone','The editor must look up the first report','The researcher can change what reaches the editor'],2,'The editor reads one draft, but that draft can already contain information from earlier reports.'],
+ base:'Attention moves information between positions. The feed-forward network (FF) combines features within one position. Each proposes a change, which we add to the current row. The route around each proposal is the residual or skip path.',
+ experiment:'Track B. Its input stays (0, 2, 1). Edit A and watch the shares, then the FF update. Turn off attention and repeat. With no route from A to B, the same local editor now gives B the same answer. The instrument still computes proposals but zeros a disabled update before adding.',
+ task:'Reset and edit C. Compare both earlier outputs, then inspect row 3. Next, mute only FF: does Y equal H? Mute both updates. Predict which survives: raw X, normalized X or zeros. Try a different row to test your rule.',
+ heading:'Read across time, then across features',
+ derivation:`<h3>Keep the draft</h3><p>Start with three positions, three features each. Rows A, B, C are (2, 1, 0), (0, 2, 1), (1, 0, 2). These are new toy inputs. In a pre-normalized block each branch reads a normalized copy. The unnormalized stream goes straight to the plus sign.</p>
+ <div class="eq">H = X + Attention(LN₁(X))<br>Y = H + FF(LN₂(H))</div>
+ <p>The inputs to both additions have shape [3 × 3]. The output can feed another block of the same width. A zero proposal preserves the current draft exactly. A nonzero proposal can even cancel part of it.</p>
+ <h3>Which numbers share a mean?</h3><p>LayerNorm fixes the example and position and runs across its features. For one row x of width D, subtract its mean μ and divide by a softened standard deviation. Here gain is one, shift zero and ε = 1/3, deliberately large for hand arithmetic.</p>
+ <div class="eq">μ = Σ xⱼ / D<br>v = Σ (xⱼ − μ)² / D<br>LN(x)ⱼ = (xⱼ − μ) / √(v + ε)</div>
+ <p>B has μ = 1 and v = (1 + 1 + 0)/3. The divisor is 1. So LN₁(B) = (−1, 1, 0). Even a constant row is safe: zero numerator and positive divisor. Both norms recompute statistics per row in training and evaluation.</p>
+ <p>Training BatchNorm instead fixes a feature and pools across examples, often also across time for sequences. Pooling all three times here would let C change B before masking. BatchNorm typically uses frozen running statistics at evaluation. LayerNorm needs no such history.</p>
+ <h3>Two ways to ask</h3><p>Call each normalized row (a, b, c). Each head has its own three [3 × 1] projection columns. Head 1 chooses (Q, K, V) = (b, a, c); head 2 chooses (a, c, b). Each makes a [3 × 3] score table, divides by √1 and masks future entries before row softmax.</p>
+ <div class="eq">B → A, B only<br>1: scores (1, −1) → (.881, .119)<br>u ≈ .881(−1) + .119(0) = −.881<br>2: scores (1, 0) → (.731, .269)<br>v ≈ .731(0) + .269(1) = .269</div>
+ <p>Concatenate the two [3 × 1] results side by side, not end to end in time. The [3 × 2] result cannot yet be added to X. Multiply by an output matrix [2 × 3] with rows (1, 0, −1) and (0, 1, 1).</p>
+ <div class="eq">(u, v) → (u, v, v − u)<br>Hᴮ ≈ (−.881, 2.269, 2.150)</div>
+ <h3>One shared editor</h3><p>Normalize H again, not X. At B this gives (p, q, r) ≈ (−1.314, .695, .619). Expand with a [3 × 4] map. ReLU keeps positives and clips negatives to zero. Without a nonlinearity, the two linear maps could collapse into one.</p>
+ <div class="eq">(s, t, w, z) = ReLU(p−q, q−p, r, −r)<br>≈ (0, 2.009, .619, 0)<br>F = (s−t, w−z, t−w) / 2<br>≈ (−1.005, .310, .695)<br>Yᴮ = Hᴮ + F<br>≈ (−1.885, 2.578, 2.845)</div>
+ <p>The [4 × 3] return map restores width. Each position uses identical weights but can activate different units. No other position enters this calculation once Hᴮ is fixed.</p>
+ <h3>Where this stops</h3><p>These are features, not vocabulary probabilities. This hand-set block omits learned token and position embeddings, biases, learned norm gains and shifts, dropout, repeated blocks, final normalization, vocabulary readout, loss, training and generation. The narrow heads and hidden width are teaching choices, not a full GPT configuration.</p>`,
+ trap:'A skip around attention carries X, not LN₁(X). A skip around FF carries H, not X. With both updates zero, a post-add normalization would generally break the identity test.',
+ code:`from math import exp, sqrt
+
+def norm(x):
+    m = sum(x)/len(x)
+    v = sum((a-m)**2 for a in x)/len(x)
+    return [(a-m)/sqrt(v+1/3) for a in x]
+
+def mix(rows, query, key, value):
+    scores = [query*x[key] for x in rows]
+    peak = max(scores)
+    mass = [exp(a-peak) for a in scores]
+    return sum(m*x[value] for m,x in zip(mass,rows))/sum(mass)
+
+def block(xs, attention=True, ff=True):
+    rows = [norm(x) for x in xs]
+    out = []
+    for i,x in enumerate(xs):
+        a,b,c = rows[i]
+        visible = rows[:i+1]
+        u = mix(visible,b,0,2)
+        v = mix(visible,a,2,1)
+        delta = [u,v,v-u] if attention else [0,0,0]
+        h = [j+k for j,k in zip(x,delta)]
+        p,q,r = norm(h)
+        s,t,w,z = [max(0,n) for n in (p-q,q-p,r,-r)]
+        f = [(s-t)/2,(w-z)/2,(t-w)/2] if ff else [0,0,0]
+        out.append([j+k for j,k in zip(h,f)])
+    return out
+
+x = [[2,1,0],[0,2,1],[1,0,2]]
+y = block(x)
+assert y[:2] == block(x[:2]+[[4,0,-2]])[:2]
+assert block(x,False,False) == x
+print('B:', [round(n,4) for n in y[1]])`,
+ codeGuide:'Run the two assertions. Then replace rows[:i+1] with rows. Which test fails? Restore the slice and try adding the second update to x instead of h. Why might both tests miss that fault? Compare the printed row too.',
+ question:'One feature starts at 7. Attention proposes −4. On the revised row, FF proposes twice that revised feature. What is the final feature after both residual additions?',answer:'9',hint:'Find the value that bypasses FF before calculating its proposal.',why:'The first sum gives H = 7 − 4 = 3. FF contributes 2 × 3 = 6, so Y = 3 + 6 = 9.',
+ transfer:'Design a future edit that detects normalization over time even if the attention mask is correct.',
+ sources:[['Karpathy · gpt.py · Head through Block','https://github.com/karpathy/ng-video-lecture/blob/master/gpt.py#L59-L126'],['Ba, Kiros & Hinton · Layer Normalization · §3','https://arxiv.org/pdf/1607.06450#page=3']]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='attention')+1,0,blockLesson);
+extensions.block=['Only attention reads other positions. A local calculation can still use earlier information because attention writes into its input.',
+ 'A [T × D] array has one row per position. Right multiplication by [D × H] changes each row’s width to H. Addition here pairs matching entries, with no broadcasting.',
+ `<h3>Can stacking open a leak?</h3><p>Assume inputs agree through position k. The first norm sees identical features in each of those rows. Both heads use only those rows or fewer, so their concatenation, projection and first sum agree through k. The second norm, FF and last sum operate within each row. Therefore the next block starts with the same guarantee. This argument assumes fixed parameters, deterministic execution and no future information already in X.</p>`,
+ 'How could the FF output at B respond to A without the FF network ever indexing A?'];
+
+function blockLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Two residual additions</b><button id="reset" class="quiet">Reset</button></div>
+ <div id="controls">${range('blockRow','Inspect row',1,3,1,2)}${choose('blockEdit','Replace with (4, 0, −2)',[['none','No edit'],['A','A · row 1'],['C','C · row 3']])}${choose('blockMode','Active updates',[['both','Both'],['att','Attention only'],['ff','FF only'],['none','Neither']])}</div>
+ <div aria-live="polite"><div id="trace"></div><div id="graph" class="headView"></div><div id="stats"></div></div>`;
+ const row=$('#blockRow'),edit=$('#blockEdit'),mode=$('#blockMode');
+ const fmt=x=>x.toFixed(3),vec=x=>x.map(fmt).join('  ');
+ function draw(){
+  const X=[[2,1,0],[0,2,1],[1,0,2]],i=+row.value-1;
+  row.closest('label').htmlFor=row.id;row.previousElementSibling.value=`${i+1} · ${'ABC'[i]}`;
+  if(edit.value==='A')X[0]=[4,0,-2];
+  const run=x=>blockForward(x,!['ff','none'].includes(mode.value),!['att','none'].includes(mode.value));
+  const base=run(X),changed=run([...X.slice(0,2),[4,0,-2]]),all=edit.value==='C'?changed:base,b=all[i];
+  const same=base.slice(0,2).every((r,j)=>r.y.every((v,k)=>v===changed[j].y[k]));
+  const line=(name,values)=>`<tr><th scope="row">${name}</th><td>${vec(values)}</td></tr>`;
+  $('#trace').textContent=`Row ${i+1} · LN₁ mean ${fmt(b.first.mean)} · variance ${fmt(b.first.variance)}`;
+  $('#graph').innerHTML=`<table aria-label="Forward trace"><tbody>${line('X',b.x)}${line('LN₁',b.first.row)}${line('Shares 1',b.heads[0].weights)}${line('Shares 2',b.heads[1].weights)}${line('Join',b.join)}${line('+ Attn',b.a)}${line('H',b.h)}${line('LN₂',b.second.row)}${line('ReLU',b.hidden)}${line('+ FF',b.f)}${line('Y',b.y)}</tbody></table>`;
+  $('#stats').innerHTML=`<strong>C only · rows 1–2 ${same?'unchanged':'changed'}</strong><div>Compare original C with (4, 0, −2). All six prefix values checked before rounding.</div><div>Row 3 · first feature: ${fmt(base[2].y[0])} → ${fmt(changed[2].y[0])}</div>`;
+ }
+ row.oninput=edit.oninput=mode.oninput=draw;
+ $('#reset').onclick=()=>{row.value='2';edit.value='none';mode.value='both';draw()};$('#reset').onclick();
+}
+// IDs index rows of E and columns of the learned readout. Time starts at zero.
+const nextAlphabet='ABC',nextTape='ABACAB';
+function nextRows(text,W){
+ const E=[[2,1,0],[0,2,1],[1,0,2]];
+ const inputs=Array.from(text,(token,t)=>{
+  const id=nextAlphabet.indexOf(token),pos=[t/8,-t/8,0];
+  if(id<0)throw Error('Use A, B or C');
+  return {id,pos,x:E[id].map((v,j)=>v+pos[j])};
+ });
+ return blockForward(inputs.map(r=>r.x)).map(({y},t)=>{
+  const h=blockNorm(y).row;
+  const logits=W[0].map((_,k)=>h.reduce((s,v,j)=>s+v*W[j][k],0));
+  const peak=Math.max(...logits),mass=logits.map(v=>Math.exp(v-peak));
+  const total=mass.reduce((a,b)=>a+b);
+  return {...inputs[t],y,h,logits,p:mass.map(v=>v/total)};
+ });
+}
+function nextScore(text,W){
+ if(text.length<2)throw Error('Need a successor');
+ const rows=nextRows(text.slice(0,-1),W).map((r,t)=>{
+  const target=nextAlphabet.indexOf(text[t+1]);
+  if(target<0)throw Error('Use A, B or C');
+  return {...r,target,loss:-Math.log(r.p[target])};
+ });
+ return {rows,mean:rows.reduce((s,r)=>s+r.loss,0)/rows.length};
+}
+function nextTrain(steps){
+ let W=Array.from({length:3},()=>[0,0,0]);
+ for(let n=0;n<steps;n++){
+  const {rows}=nextScore(nextTape,W);
+  W=W.map((col,j)=>col.map((w,k)=>w-.5*rows.reduce((s,r)=>s+r.h[j]*(r.p[k]-Number(r.target===k)),0)/rows.length));
+ }
+ return W;
+}
+function nextRoll(prompt,W,count,seed=null){
+ const history=[];
+ for(let i=0;i<count;i++){
+  const {p}=nextRows(prompt,W).at(-1);
+  let u=null,k=p.indexOf(Math.max(...p));
+  if(seed!==null){
+   seed=(1664525*seed+1013904223)>>>0;u=seed/2**32;
+   k=u<p[0]?0:u<p[0]+p[1]?1:2;
+  }
+  const token=nextAlphabet[k];
+  history.push({prompt,p,u,token});prompt+=token;
+ }
+ return history;
+}
+
+// Include the preceding lesson's Python block definitions in the copyable program.
+const nextLesson={
+ id:'nextToken',group:'Language models',short:'Next-token prediction',title:'How can a model practice five guesses at once?',instrument:'Score the tape, then write past it',formula:'L = meanₜ −ln p(sₜ₊₁ | s₀…sₜ)',
+ intro:'A drummer plays A B A C A B. Stop the recording after the second beat. You can guess the third beat now and grade the guess later. Imagine five listeners, each allowed to hear one more beat than the last.',
+ pred:['Keep the model fixed. Replace the third beat with C. What changes for the listener who heard only A B?',['The odds for C must rise','The answer key changes, not the odds','Nothing changes, even the answer key'],1,'That listener still hears AB. The scorer now looks up the probability of C instead of A. Those two probabilities need not match.'],
+ base:'Training supplies the true history at every position, even after a bad guess. This is teacher forcing. During generation the model has no answer key. It appends its own choice and reads that longer history for the next guess.',
+ experiment:'Start at t = 1. Read across the highlighted row. Change the ending after AB from ACAB to CCAB. Watch the label and loss, then the six scores checked against AB alone. Inspect t = 2: now the edit is audible. The ending changes the scoring example only. Training always uses ABACAB.',
+ task:'Reset. Pull head updates to zero, then back to eight. Why is the first row stuck? Switch to Generate. With seed 1234, locate the draw in the probability strip. Advance one step: which histories produced the two new distributions? Change the seed, then return to 1234 to replay.',
+ heading:'One row, two uses',
+ derivation:`<h3>Slide the answer key one place</h3><p>Use A = 0, B = 1, C = 2. IDs are addresses, not measurements. From six symbols take five inputs and five successors. Time starts at zero.</p>
+ <div class="eq">t &nbsp; &nbsp; &nbsp; 0 1 2 3 4<br>input &nbsp; 0 1 0 2 0<br>target &nbsp;1 0 2 0 1</div>
+ <p>At t = 1 the input is B, history AB, target A. At t = 2 the true A joins the history even if the model preferred C. Each token after the first serves as a label once. The final B has no recorded successor, so it contributes no input row to this loss. There is no wraparound.</p>
+ <h3>Give the same beat a different address in time</h3><p>Look up the three drafts from Transformer block as token vectors E: A = (2,1,0), B = (0,2,1), C = (1,0,2). Add a fixed position signal before calling that exact two-head block with both updates on. Normalize its output once more across features, again with ε = 1/3.</p>
+ <div class="eq">Pₜ = (t/8, −t/8, 0)<br>Xₜ = E[inputₜ] + Pₜ<br>X₁ = (.125, 1.875, 1)<br>Y₁ ≈ (−1.718, 2.464, 2.784)<br>h₁ = LN(Y₁) ≈ (−1.359, .604, .754)</div>
+ <p>For one tape, X, Y and h are each [5 × 3]. The head W is [3 features × 3 tokens]. Each column asks how much the features favor one successor. The resulting [5 × 3] logits have a vocabulary axis, not a feature axis, even though both widths happen to be three.</p>
+ <h3>Price the observed token</h3><p>At eight updates, dot h₁ with the A column (−.403, −.203, .606). That gives about .883. Repeat for B and C. Normalize across tokens at this time only. Subtracting the maximum before exponentiating cancels in the ratio.</p>
+ <div class="eq">zₜ = hₜ W<br>z₁ ≈ (.883, −.596, −.287)<br>p₁ = softmax(z₁) ≈ (.650, .148, .202)<br>ℓ₁ = −ln p₁[A] ≈ .431 nats<br>L = (ℓ₀ + … + ℓ₄) / 5 ≈ .867</div>
+ <p>The natural log turns a product of conditional probabilities into a sum. Negating penalizes small probabilities. Average the penalties, not the probabilities. Changing the label to C costs about 1.601 nats at this same row.</p>
+ <h3>What learns?</h3><p>Start W at zero: each token gets 1/3. The derivative of a row loss with respect to a logit is its probability minus one for the correct column, or just its probability otherwise. Scale by the input feature, average across all five rows and subtract half the result. Update all nine weights together.</p>
+ <div class="eq">gₜₖ = pₜₖ − 1[targetₜ = k]<br>W ← W − 0.5 hᵀg / 5</div>
+ <p>Only W learns. At t = 0 the block returns (1,1,1), so h₀ is zero. A bias-free head cannot distinguish any successors there, however long it trains. The embeddings, position rule, norms and block are fixed. We use one tape, no dropout or optimizer state. Lower training loss says nothing by itself about new music.</p>
+ <h3>Why the prefix survives</h3><p>Appending beats leaves every earlier ID and absolute position intact. A masked head gives extra keys zero mass before normalization. Earlier queries, allowed keys and values therefore produce the same mixtures. Residuals, feature norms, FF and W act within each row. Labels enter only after logits. This proves prefix equality at fixed weights, not just for the highlighted row.</p>
+ <h3>Turn the last row into a new input</h3><p>Start from AB alone. Greedy takes the largest probability, breaking ties by lower ID. Sampling partitions [0,1) in ID order. Seed 1234 gives u ≈ .7143: past A’s .650 but below A + B ≈ .798, so append B. Greedy appends A. Now compare ABA with ABB, not two copies of AB.</p>
+ <p>Repeat on the last row of each growing history. The seed fixes the draws, not the model. The lab recomputes the entire prefix, up to six new beats. No context cropping, cache, stop token or further training. Positions past the training range are extrapolations.</p>`,
+ trap:'A zero head hides every leak. Test with nonzero weights, and check that editing a visible token can move a score. Refitting on the altered ending would also change W and spoil the comparison.',
+ code:blockLesson.code.split('\nx = [[')[0]+`
+from math import log
+
+vocab = 'ABC'
+E = [[2,1,0], [0,2,1], [1,0,2]]
+tape = 'ABACAB'
+
+def forward(text, W):
+    xs = []
+    for t,c in enumerate(text):
+        a,b,d = E[vocab.index(c)]
+        xs.append([a+t/8,b-t/8,d])
+    for y in block(xs):
+        h = norm(y)
+        z = [sum(a*b for a,b in zip(h,col)) for col in zip(*W)]
+        m = [exp(v-max(z)) for v in z]
+        yield h,z,[v/sum(m) for v in m]
+
+def score(text,W):
+    rows = list(forward(text[:-1],W))
+    labels = [vocab.index(c) for c in text[1:]]
+    losses = [-log(p[k]) for (_,_,p),k in zip(rows,labels)]
+    return labels, sum(losses)/len(losses)
+
+def train(steps):
+    W = [[0.0]*3 for _ in E]
+    for _ in range(steps):
+        grad = [[0.0]*3 for _ in E]
+        for t,(h,z,p) in enumerate(forward(tape[:-1],W)):
+            for j,x in enumerate(h):
+                for k,c in enumerate(vocab):
+                    grad[j][k] += x*(p[k] - (c == tape[t+1]))
+        for j in range(3):
+            for k in range(3):
+                W[j][k] -= 0.5*grad[j][k]/(len(tape)-1)
+    return W
+
+def generate(text,W,n,seed=None):
+    for _ in range(n):
+        h,z,p = list(forward(text,W))[-1]
+        k = p.index(max(p))
+        if seed is not None:
+            seed = (1664525*seed + 1013904223) % 2**32
+            u = seed / 2**32
+            k = 0 if u < p[0] else 1 if u < sum(p[:2]) else 2
+        text += vocab[k]
+    return text
+
+W = train(8)
+labels,loss = score(tape,W)
+assert labels == [1,0,2,0,1]
+prefix = list(forward('AB',W))
+for ending in ('ACAB','CCAB'):
+    assert list(forward('AB'+ending,W))[:2] == prefix
+print('labels:', labels, 'mean:', round(loss,4))
+print('AB logits:', [round(z,4) for z in prefix[-1][1]])
+print('greedy:', generate('AB',W,6))
+print('sample:', generate('AB',W,6,1234))`,
+ codeGuide:'Run the alignment and prefix assertions. Break one at a time: take labels from text[:-1], then restore it and let mix see every row instead of the visible slice. Why would a zero head make a logits-only test weak?',
+ question:'The tape has IDs [2, 7, 4, 9, 3]. The first input is at t = 0. Which target ID grades the row whose visible prefix is [2, 7, 4]?',answer:'9',hint:'Look one place beyond the last visible input.',why:'This is t = 2. Its target is the original ID at index 3, namely 9. The final 3 grades the following row.',
+ transfer:'How could a perfect training score result from copying rather than predicting?',
+ sources:[['Karpathy · gpt.py · shifted batch','https://github.com/karpathy/ng-video-lecture/blob/master/gpt.py#L37-L44'],['Karpathy · vocabulary head and generation','https://github.com/karpathy/ng-video-lecture/blob/master/gpt.py#L146-L180']]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='block')+1,0,nextLesson);
+extensions.nextToken=['A row makes a forecast from what it can see. Training grades it against the next recorded token. Generation takes its choice as the next input.',
+ 'A logit is a score, not a probability. Softmax divides each exponential by their sum. One nat is the unit of surprise when the log uses base e.',
+ `<h3>Could the position signal leak?</h3><p>Suppose the drummer marks each beat with t divided by the total tape length. Appending four beats to AB changes B’s mark from 1/2 to 1/6 before attention runs. Even a perfect mask cannot undo that route. Here t/8 has a fixed denominator. For another falsification test, swap the first A for C while keeping B at t = 1. Which inputs to B’s heads may now change?</p>`,
+ 'Why can two continuations give identical prefix logits but different losses, and why might one more training update destroy that equality?'];
+
+function nextLab(){
+ $('#lab').innerHTML=`<div class="line"><b>ABACAB · train W only</b><button id="reset" class="quiet">Reset</button></div>
+ <div id="controls">${range('ntUpdates','Head updates',0,32,1,8)}${choose('ntMode','Use the model',[['score','Score tape'],['generate','Generate']])}
+ <div id="ntTeacher">${choose('ntSuffix','Ending after AB',[['ACAB','+ ACAB'],['CCAB','+ CCAB']])}${range('ntTime','Inspect time t',0,4,1,1)}</div>
+ <div id="ntWriter">${choose('ntSeed','Sampling seed',[[1234,1234],[42,42],[999,999],[0,0]])}${range('ntStep','New beats',1,6,1,1)}</div></div>
+ <div aria-live="polite"><div id="trace"></div><div id="graph" class="headView ntView"></div><div id="stats"></div></div>`;
+ const steps=$('#ntUpdates'),mode=$('#ntMode'),suffix=$('#ntSuffix'),time=$('#ntTime'),seed=$('#ntSeed'),step=$('#ntStep');
+ const fmt=v=>v.toFixed(3),vec=a=>a.map(fmt).join(' ');
+ function draw(){
+  for(const r of [steps,time,step]){r.closest('label').htmlFor=r.id;r.previousElementSibling.value=r.value}
+  const W=nextTrain(+steps.value),write=mode.value==='generate';
+  $('#ntTeacher').hidden=write;$('#ntWriter').hidden=!write;
+  if(write){
+   const n=+step.value,g=nextRoll('AB',W,n),s=nextRoll('AB',W,n,+seed.value);
+   const a=g.at(-1),b=s.at(-1),fork=g.findIndex((r,i)=>r.token!==s[i].token);
+   const path=(label,r)=>`<div class="ntChoice">${label} · ${r.prompt} → <b>${r.token}</b></div><div>p &nbsp; ${vec(r.p)}</div>`;
+   $('#trace').textContent='Read the last row only · probabilities in A, B, C order';
+   $('#graph').innerHTML=path('Greedy',a)+path('Sample',b)+`<div class="ntStrip" aria-hidden="true">${b.p.map((v,i)=>`<span style="width:${100*v}%">${nextAlphabet[i]}</span>`).join('')}<em style="left:${100*b.u}%"></em></div><div>u = ${b.u.toFixed(4)} → ${b.token}</div>`;
+   $('#stats').innerHTML=`<strong>${fork<0?'Still together':'First split at beat '+(fork+1)}</strong><div>Sample cutoffs: A below ${b.p[0].toFixed(4)}, B up to (but not including) ${(b.p[0]+b.p[1]).toFixed(4)}, then C. Choices use unrounded values.</div><div>${a.prompt===b.prompt?'Same history, same odds. Greedy ignores the draw.':'Each path now scores its own history.'}</div>`;
+   return;
+  }
+  const text='AB'+suffix.value,{rows,mean}=nextScore(text,W),t=+time.value,r=rows[t];
+  const prefix=nextRows('AB',W),long=nextRows(text,W);
+  const delta=Math.max(...prefix.flatMap((a,i)=>a.logits.map((v,k)=>Math.abs(v-long[i].logits[k]))));
+  const line=(title,v)=>`<div class="ntLine"><b>${title}</b><span>${vec(v)}</span></div>`;
+  $('#trace').textContent='A = 0 · B = 1 · C = 2. Each row sees only its prefix.';
+  $('#graph').innerHTML=`<table aria-label="Shifted targets and negative log probabilities"><thead><tr><th>t</th><th>Seen</th><th>ID</th><th>Next</th><th>Loss</th></tr></thead><tbody>${rows.map((q,i)=>`<tr ${i===t?'aria-current="true"':''}><th scope="row">${i===t?'› ':''}${i}</th><td>${text.slice(0,i+1)}</td><td>${q.id}</td><td>${text[i+1]}:${q.target}</td><td>${fmt(q.loss)}</td></tr>`).join('')}</tbody></table>
+  <div class="ntChoice">t = ${t} · columns A B C for z, p</div>${line('Position',r.pos)}${line('X',r.x)}${line('Block Y',r.y)}${line('Norm h',r.h)}${line('Logits z',r.logits)}${line('Prob p',r.p)}<div>−ln p[${text[t+1]}] ≈ ${fmt(r.loss)}</div>`;
+  $('#stats').innerHTML=`<strong>Mean ${mean.toFixed(4)} nats / target</strong><div>AB alone vs ${text} · all six prefix logits: max |Δ| = ${delta} before rounding.</div><div>${+steps.value===0?'Zero W masks every difference. Increase updates.':'Future keys have zero weight. The label grades a score without entering it.'}</div>`;
+ }
+ $('#controls').oninput=draw;
+ $('#reset').onclick=()=>{steps.value=8;mode.value='score';suffix.value='ACAB';time.value=1;seed.value=1234;step.value=1;draw()};$('#reset').onclick();
+}
+
 // Compare the same three histories under two proposed duplicate keys.
 function bindTrial(sew,merge){
  const histories=[['Tape',1,false],['Fold',3,true],['Crease then fold',5,true]];
@@ -1142,6 +1819,157 @@ function statesLab(){
   $('#trace').textContent=`Extra time: ${waste} min. `+($('#merge').value==='place'?'Lost the option to stick, even if sewing is fast.':'Both folds have identical choices.');
  }
  $('#controls').oninput=draw;$('#reset').onclick=()=>{statesLab();$('#reset').focus()};draw();
+}
+
+// Finite domains, distinct endpoints and pairwise != constraints only.
+// Replace arrays rather than mutating them: each frame and parent keeps its domains.
+function cspSolve(input,edges,order='mrv'){
+ const names=Object.keys(input).sort(),frames=[];
+ const root=Object.fromEntries(names.map(x=>[x,[...new Set(input[x])].sort((a,b)=>a-b)]));
+ const arcs=edges.flatMap(([x,y])=>[[x,y],[y,x]]);
+ let tries=0,undos=0;
+ function visit(d,path){
+  function emit(kind,note){frames.push({kind,note,domains:{...d},path,tries,undos})}
+  if(!path.length)emit('Start','Read across each row. Every numbered cell is still available.');
+  const empty=names.find(x=>!d[x].length);
+  if(empty!==undefined){emit('Conflict',`${empty} has no slot.`);return null}
+  let changed;
+  do{
+   changed=false;
+   for(const [x,y] of arcs){
+    // For !=, only a singleton neighbor can remove a value.
+    const v=d[y][0];
+    if(d[y].length!==1||!d[x].includes(v))continue;
+    d[x]=d[x].filter(w=>w!==v);changed=true;
+    const why=`${y} must use ${v}. ${x} ≠ ${y}, so remove ${v} from ${x}.`;
+    if(!d[x].length){emit('Conflict',why+` ${x} is empty.`);return null}
+    emit('Prune',why);
+   }
+  }while(changed);
+  const free=names.filter(x=>d[x].length>1);
+  if(!free.length){
+   emit('Solved','One slot per exam. Every linked pair differs.');
+   return Object.fromEntries(names.map(x=>[x,d[x][0]]));
+  }
+  const x=order==='mrv'?free.reduce((a,b)=>d[b].length<d[a].length?b:a):free[0];
+  const rule=order==='mrv'?'MRV · fewest options':'Alphabetical';
+  emit('Fixed point',`No more deletions. Not yet a timetable. ${rule}: ${x} goes next (${d[x].length} slots).`);
+  for(const v of d[x]){
+   const branch={...d,[x]:[v]},next=[...path,`${x}=${v}`];
+   tries++;
+   frames.push({kind:'Choose',note:`Try ${x} = ${v} from {${d[x].join(', ')}}. This is a guess, not a deduction.`,domains:{...branch},path:next,tries,undos});
+   const result=visit(branch,next);
+   if(result)return result;
+   undos++;emit('Backtrack',`Undo ${x} = ${v} and all its consequences. Restore the parent domains.`);
+  }
+  emit(path.length?'Dead end':'Impossible',`Every option for ${x} failed ${path.length?'under these choices.':'at the root. No timetable exists.'}`);
+  return null;
+ }
+ const solution=visit(root,[]);
+ return {solution,frames,tries,undos};
+}
+const cspLesson={
+ id:'csp',group:'Decisions',short:'Constraint satisfaction',title:'Can all three exams fit?',instrument:'Build an exam timetable',formula:'A ≠ B, A ≠ C, B ≠ C',
+ intro:'Algebra (A), Biology (B) and Chemistry (C) share students in every pair. No pair can sit at the same time. Algebra can use periods 1, 2 or 3. Biology and Chemistry can each use only 1 or 2.',
+ pred:['A student suggests Algebra in period 1. Can you finish that timetable?',['Yes, put Biology in 2','No, both other exams need 2','It depends on the order'],1,'Biology and Chemistry would collide in 2. Algebra must take 3, even though each neighbor separately allows Algebra to take 1.'],
+ base:'In graph search you wanted a path. Here you want a complete assignment. Each exam is a variable. Its domain is the set of periods it can still use. Each link is a constraint: its two exams must differ. This is a constraint satisfaction problem (CSP).',
+ experiment:'Filter only stops after all forced deletions. Next advances one event. A choice bets on a period; propagation removes options that cannot work under that bet. If a row empties, backtracking restores every row before trying a sibling. Finish runs to the first solution or exhausts the choices.',
+ task:'Select Filter only, then Next to try A = 1. Step until Backtrack. Which rows come back? Finish and note the tries. Switch from Alphabetical to MRV and repeat. Now choose Two periods: compare Filter only with Finish. Finally drop the B–C link. Can those exams share a period?',
+ heading:'What does a surviving value prove?',
+ derivation:`<p>Write D(X) for the remaining periods of exam X. For a candidate t in D(X), inspect one neighbor Y. A <em>support</em> is a period in D(Y) that differs from t. If none exists, no complete timetable can use X = t.</p>
+ <div class="eq">Keep t on X → Y if some u ∈ D(Y) has u ≠ t.</div>
+ <p>Check both directions of every link. With nonempty domains and only ≠ links, a neighbor with two options always has at least one different option. Only a singleton can force a deletion. Repeat until a pass changes nothing (arc consistency), or stop at an empty domain. There are only finitely many values to delete.</p>
+ <div class="eq">Try A = 1 → B = 2, C = 2<br>B ≠ C → D(B) = ∅</div>
+ <p>The empty set rules out this branch, not the entire problem. Restore all three domains. A = 2 fails symmetrically. A = 3 leaves a choice: B = 1 forces C = 2. Trying every remaining value covers every possible completion because the next exam must take exactly one of them.</p>
+ <h2>Spend the first guess differently</h2><p>Minimum remaining values (MRV) picks the unresolved <em>variable</em> with the fewest options. Sizes are 3, 2, 2, so pick B, breaking ties alphabetically. A separate rule tries values in ascending order. B = 1 forces C = 2, which forces A = 3. MRV can expose trouble early; it does not guarantee less work.</p>
+ <h2>Three exams, two periods</h2><p>Remove period 3. Every row is {1, 2}. For every link, 1 has support 2 and 2 has support 1. Nothing is deleted. But either choice for A forces B and C into the same remaining period. Three mutually conflicting exams cannot fit in two periods. Separate supports need not fit together.</p>`,
+ trap:'A fixed point means this filter ran out of deletions. It is neither a solution certificate nor a proof of failure. A stronger rule that considers all three exams together could detect the shortage.',
+ code:`def solve(domains, edges, mrv=True):
+    tries = 0
+    arcs = [(a, b) for x, y in edges
+            for a, b in [(x, y), (y, x)]]
+
+    def visit(d):
+        nonlocal tries
+        if not all(d.values()):
+            return None
+        while True:
+            changed = False
+            for x, y in arcs:
+                keep = {t for t in d[x]
+                        if any(t != u for u in d[y])}
+                if not keep:
+                    return None
+                if keep != d[x]:
+                    d[x] = keep
+                    changed = True
+            if not changed:
+                break
+        free = sorted(x for x in d if len(d[x]) > 1)
+        if not free:
+            return {x: min(d[x]) for x in sorted(d)}
+        x = min(free, key=lambda k: len(d[k])) if mrv else free[0]
+        for t in sorted(d[x]):
+            tries += 1
+            child = d.copy()  # replace sets, never mutate them
+            child[x] = {t}
+            result = visit(child)
+            if result is not None:
+                return result
+        return None
+
+    answer = visit({x: set(v) for x, v in domains.items()})
+    return answer, tries
+
+exams = {'A': [1, 2, 3], 'B': [1, 2], 'C': [1, 2]}
+links = [('A', 'B'), ('A', 'C'), ('B', 'C')]
+print(solve(exams, links, False))
+print(solve(exams, links))
+exams['A'] = [1, 2]
+print(solve(exams, links))`,
+ codeGuide:'The second output in each pair counts attempted values, not forced deletions. Compare alphabetical order with MRV. For the last run, predict what happens if you replace links with links[:2] in the final print. Which constraint did you remove?',
+ question:'Four linked lockers must differ in color along the chain W–X–Y–Z. W is red. X allows red or green, Y green or blue, Z red, green or blue. How many individual color options does propagation delete in total?',answer:'3',
+ hint:'Follow the forced colors from W. Count removed options, not remaining colors.',why:'X loses red, so Y loses green, so Z loses blue. That is three deletions. Z still has two choices.',
+ transfer:'Explain why a legal color at each end of a link is not enough to guarantee a complete coloring. Which choices would you undo on failure?',
+ sources:[B('csp/csps','2.1 · Constraint Satisfaction Problems'),B('csp/solving','2.2 · Solving Constraint Satisfaction Problems'),B('csp/filtering','2.3 · Filtering'),B('csp/ordering','2.4 · Ordering')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='estimate')+1,0,cspLesson);
+extensions.csp=['A forced deletion rules out a value. A choice explores one possibility and must be reversible.',
+ 'Braces list the options still open. {2} is one forced period. ∅ means no options. X ≠ Y says the two selections must differ.',
+ '<h3>When local support is enough</h3><p>Remove the B–C link. Pick any surviving value for A after filtering. B has a compatible period, and C does too. Now their choices cannot interfere. On a tree with nonempty arc-consistent domains, pick a root value and continue outward. Each new variable has only its parent to satisfy among variables already set. The extra link in a triangle breaks that argument.</p>',
+ 'Can you draw a cycle where two periods work? Predict the effect of adding one link between opposite corners of a square.'];
+
+function cspLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Exam · available periods</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="graph" class="examGrid"></div><div aria-live="polite" aria-atomic="true"><div id="stats"></div><div id="trace"></div></div>
+ <div id="controls">${choose('csCase','Timetable',[['open','Three periods'],['tight','Two periods'],['path','Drop B–C · two'],['pinned','Biology fixed at 1']])+choose('csOrder','Variable order',[['abc','Alphabetical'],['mrv','MRV']])+range('csEvent','Event',0,1,1,0)}
+ <div class="actions"><button id="csFilter">Filter only</button><button id="csPrev">Back</button><button class="go" id="csNext">Next</button><button id="csEnd">Finish</button></div></div>`;
+ const slider=$('#csEvent');slider.closest('label').htmlFor=slider.id;
+ let frames,edges,slots;
+ function start(){
+  const mode=$('#csCase').value;
+  slots=mode==='tight'||mode==='path'?[1,2]:[1,2,3];
+  edges=[['A','B'],['A','C']];if(mode!=='path')edges.push(['B','C']);
+  frames=cspSolve({A:slots,B:mode==='pinned'?[1]:[1,2],C:[1,2]},edges,$('#csOrder').value).frames;
+  slider.max=frames.length-1;draw(0);
+ }
+ function draw(i){
+  const f=frames[i],d=f.domains;
+  slider.value=i;slider.previousElementSibling.value=`${i} / ${slider.max}`;
+  $('#csPrev').disabled=i===0;$('#csNext').disabled=$('#csEnd').disabled=i===frames.length-1;
+  $('#graph').innerHTML=`<div>${edges.map(([x,y])=>x+' ≠ '+y).join(' · ')}</div>`+Object.keys(d).map(x=>{
+   const label=!d[x].length?'empty':d[x].length>1?`${d[x].length} open`:f.path.some(p=>p.startsWith(x+'='))?'chosen':frames[0].domains[x].length===1?'given':'forced';
+   return `<div class="examRow"><b>${x}</b>${slots.map(v=>`<span class="${!d[x].includes(v)?'gone':d[x].length===1?'single':''}">${d[x].includes(v)?v:'–'}</span>`).join('')}<small class="${d[x].length?'':'bad'}">${label}</small></div>`;
+  }).join('');
+  $('#stats').innerHTML=`<strong>${f.kind}</strong><span>Tries ${f.tries} · Undos ${f.undos}</span>`;
+  $('#trace').textContent=f.note+' Choices: '+(f.path.join(' → ')||'none')+'.';
+ }
+ $('#csCase').oninput=$('#csOrder').oninput=start;
+ slider.oninput=()=>draw(+slider.value);
+ $('#csFilter').onclick=()=>draw(frames.findIndex(f=>['Fixed point','Solved','Conflict'].includes(f.kind)));
+ $('#csNext').onclick=()=>draw(+slider.value+1);$('#csPrev').onclick=()=>draw(+slider.value-1);
+ $('#csEnd').onclick=()=>draw(frames.length-1);
+ $('#reset').onclick=()=>{cspLab();$('#reset').focus()};start();
 }
 
 const $=s=>document.querySelector(s),fmt=n=>typeof n==='number'?String(+n.toFixed(5)).replace('-','−'):n;
@@ -1388,9 +2216,15 @@ const examples={
   "batches": "0 [0, 1] 0.69315 0.69315 0.69315\n2 [0, 1] 0.3477 0.56708 0.64021\n3 [0, 1] 0.27002 0.56282 0.66043\n24 [0, 1] 0.04228 0.82783 1.08968",
   "normalization": "saved (2.25, 2.5)\n0.25 train 0.93985 0.786448 0.291884\n0.25 eval 0.062251 0.786448 0.356569\n2 train 0.999001 0.001341 0.273688\n2 eval 3.984064 0.001341 0.356569",
   "normBackward": "train\n1 0.221924 0.221924\n2 -0.283535 -0.283535\n3 -0.032063 -0.032063\n4 0.093673 0.093673\nfrozen\n1 0.631194 0.631194\n2 0.0 0.0\n3 0.0 0.0\n4 0.0 0.0",
+  "hierarchy": "abbaabab\n8 [-1, 1, 1, -1, -1, 1, -1, 1]\n4 [0.46212, -0.46212, 0.46212, 0.46212]\n2 [0.60002, 0.22703]\n1 [0.5896]\nflat 0.46212",
+  "tokenizer": "[(97, 98), (98, 99), (256, 99)]\nabcbcbc 7 7 [258, 257, 257]\n[(195, 169), (256, 256), (257, 256)]\né🙂é 3 8 [256, 240, 159, 153, 130, 256]",
+  "attention": "masked 3.9814 3.9814\nopen 9.7519 2.8638",
+  "block": "B: [-1.8854, 2.5785, 2.8448]",
+  "nextToken": "labels: [1, 0, 2, 0, 1] mean: 0.867\nAB logits: [0.8826, -0.5955, -0.2871]\ngreedy: ABABABAB\nsample: ABBACBCA",
   "states": "1 sew 9 False\n3 sew 11 True\n3 stick 4 False",
   "frontier": "('SAG', [1, 8])\n('SBCG', [2, 2, 2])",
   "estimate": "0 {'B': 2, 'G': 7}\n1 {'B': 6, 'G': 7}\n3 {'B': 14, 'G': 7}",
+  "csp": "({'A': 3, 'B': 1, 'C': 2}, 4)\n({'A': 3, 'B': 1, 'C': 2}, 1)\n(None, 2)",
   "ridge": "1 4\n2 1\n6 1",
   "training": "3.0",
   "dispatch": "[0, 0, 0, 0, 0, 0]\n[0, 0, 1, 2, 0, 0]"
@@ -1471,6 +2305,21 @@ const challenges={
  normBackward:[
   ['A frozen camera feature has variance 3.99, epsilon 0.01 and gain 3. Its output receives gradient −4. What reaches its input?',-6,'The saved scale stays fixed. Multiply by gain and divide by the stabilized standard deviation.','The divisor is √4 = 2. Only the direct path remains: −4 × 3 / 2 = −6.'],
   ['A training loss uses only one batch-normalized feature. Three of its four input gradients are 2, −5 and 1. What must the fourth be?',2,'Shift every input equally. What happens to each centered value?','A shared shift leaves the loss unchanged, so the gradients sum to zero. The first three sum to −2.']],
+ hierarchy:[
+  ['A sensor gives three features per tick. Across 12 adjacent pairs you reuse one affine map from a concatenated pair to five outputs. Including one bias per output, how many distinct parameters?',35,'Count channels in a pair, not pairs in the tape.','Six inputs times five outputs gives 30 weights. Add five biases once, not once per use.'],
+  ['A forecast for minute 101 uses four rounds of adjacent pairing down to one summary. It ends with minute 100, with no gaps or padding. What is the earliest minute that can affect it?',85,'Work backward from the exclusive cut. Each round doubles the span.','Four rounds cover 16 minutes. The last legal minute is 100, so the first is 101 − 16 = 85.']],
+ tokenizer:[
+  ['Encode uvwvw with only two rules: rank 1 joins uv into 256, rank 2 joins vw into 257. The byte IDs for u, v, w are 117, 118, 119. What is the second ID in the final list?',119,'Which rule gets the first v? Do not retrain.','The earlier rule gives 256 w v w. The last two bytes merge, leaving 256 119 257.'],
+  ['A log has 11 code points and 21 UTF-8 bytes. Each code point takes either one or three bytes. How many take three?',5,'Start with one byte per code point.','The 10 extra bytes pay for two extra bytes each on five code points.']],
+ nextToken:[
+  ['A sensor model assigns probabilities 1/2, 1/4 and 1/8 to the three true successors in a four-reading log. What is the mean negative natural log probability in nats, rounded to three decimals?',1.386,'Take a log for each transition. How many transitions have a known target?','The product is 1/64. Its negative log divided by three is ln 4 ≈ 1.386. There is no fourth target.'],
+  ['A generator lists IDs 4, 6, 8 in that order with probabilities .45, .35, .20. It samples with u = .45 from left-closed, right-open intervals. Which ID enters the history?',6,'At a shared boundary, which interval includes its left end?','ID 4 stops just before .45. The interval [.45, .80) belongs to ID 6. Greedy would append 4.']],
+ block:[
+  ['A weather station normalizes each hour across three sensors. At noon the row is (2, 5, 8). At 1 pm every sensor jumps by 90. With unit gain, zero shift and ε = 3, what is the normalized third reading at noon?',1,'Which readings belong in the noon mean and variance?','The noon mean is 5 and population variance is 6. The divisor is √(6 + 3) = 3, so (8 − 5)/3 = 1. Later readings are excluded.'],
+  ['Four heads each return five features per position. Concatenate and project back to width 12. How many weights are in the output projection alone, without bias?',240,'Concatenation adds widths, not positions.','Four groups of five give 20 inputs to each of 12 outputs. That is 20 × 12 = 240 weights, reused at every position.']],
+ attention:[
+  ['A live sensor combines two legal readings, 4 and 16. Their scaled scores are 0 and ln(3). A third reading arrives tomorrow with score 8. What is the causal output today?',13,'Exponentiate the legal scores. What ratio results?','The masses are 1 and 3. The future contributes nothing, so (4 + 3 × 16) / 4 = 13.'],
+  ['A broken mask gives tomorrow a share, then drops its contribution without renormalizing. The correct output is 20; the broken output is 14. What percentage of the original total weight went to tomorrow?',30,'Compare the surviving mixture with the correct one. Enter a number from 0 to 100.','The legal shares retain their ratios but sum to 14 / 20 = 0.7. The missing 0.3 is 30 percent.']],
  states:[
   ['A robot can visit each of 4 rooms with either lamp setting. At the fifth room only the off setting is reachable. How many distinct reachable (room, lamp) states are there?',9,'Count pairs, not histories.','Four rooms contribute two each, and the fifth contributes one.'],
   ['You reach a counter at minute 4 without a stamp or minute 10 with one. A stamped pickup takes 2 more minutes. How many minutes must ordinary pickup take for the earliest arrival to tie the stamped route?',8,'Make the two finishing times equal.','10 + 2 = 12, so 4 + 8 ties.']],
@@ -1480,6 +2329,9 @@ const challenges={
  estimate:[
   ['Two frontier entries have (cost so far, estimate) of (3, 6) and (12, 2). At what scale λ are their priorities equal?',2.25,'Set the two cost + λ × estimate expressions equal.','4λ = 9 so λ = 2.25.'],
   ['Two nodes have (estimate, true remaining cost) pairs (4, 10) and (8, 6). What largest scale keeps both estimates lower bounds?',0.75,'Use the stricter of the two ratios.','The limits are 2.5 and 0.75. Both must hold.']],
+ csp:[
+  ['Radio 1 is fixed on channel 4. Radios 5 and 7 each allow channels 2, 3, 4. Only pairs 1–7 and 7–5 must differ. After propagation, which radio number does MRV branch on?',7,'Skip the fixed radio. Compare domain sizes after filtering.','Radio 7 loses channel 4. Its two remaining channels still support every option at 5. MRV picks 7, not a channel.'],
+  ['Five lamps form a ring. Each is amber or white and neighbors must differ. Remove one link, leaving a path through all five lamps. How many complete colorings are now possible?',2,'Choose the color at one end, then follow the path.','Each of two starting colors forces all four successors. The ends match, so restoring the missing link would eliminate both colorings.']],
  ridge:[
   ['On a line with losses 9, 3, 11, 6, 1, start at loss 3. What smallest single-step uphill allowance lets you reach loss 1 by neighbor moves?',8,'Find the unavoidable upward difference.','The only route crosses 3 to 11, an increase of 8.'],
   ['On a line with losses 8, 5, 7, 2, 0, start at the left end. How much excess loss remains after strict downhill neighbor search stops, compared with the global best?',5,'Locate the first valley, then compare heights.','Search stops at 5. The global minimum is 0.']],
@@ -1680,6 +2532,27 @@ function projectReview(){
   field.oninput=()=>{responses[key]=field.value;status(save()?'Saved here':'Session only · export to keep')};
  }
  status('Self-assessment');
+}
+
+function contextProject(l,d){
+ if(!['contextMLP','normBackward'].includes(l.id))return;
+ if(d===1||d===4){
+  $('#read').insertAdjacentHTML('beforeend','<p><button id="openContext">Offline build · Trace a training step →</button></p>');
+  $('#openContext').onclick=()=>jump(pos(),3);
+ }else if(d===3){
+  $('#read').insertAdjacentHTML('afterbegin',`<section class="kit" aria-labelledby="contextTitle">
+   <div class="eyebrow">Context project · Offline · Python 3.9+</div>
+   <h2 id="contextTitle">Where did the gradient go?</h2>
+   <p>Give a two-letter network a fresh batch of examples and normalize each hidden feature before tanh. Predict: if only the output weights start at zero, can the embeddings move on the first update? On the second?</p>
+   <a class="kitStart" download="context-starter.zip" href="data:application/zip;base64,UEsDBBQAAAAIAAAAIQD3JpgPDwcAAKoNAAAZAAAAY29udGV4dC1zdGFydGVyL1JFQURNRS5tZG1XWW8URxB+319REg9xwnriAyEBSixIjHITERwUIRR6p3t2Ou7pHvex67H48fmqenYMUSxkdmf6qPqOqvIDetubaEhbTbk3tI1KW+MzbcPFanWVDP0+5T54Om+ePCTrscgmKv7OjqPR2BZNm0OcGvojK69V1OTsJqo4UfAOj38L2JWyci6tyZu8D/GaQqRNDPtkIplb05Zsg2/oDR+Nfwrr9pQmj4CybbFkNNEOiAonhCxxdqHEYxyxnNPZ21yiaVarF6YLyCgW763fPiXbSSh0RQgjZpyf6c7EsKZ9b9ueQodXiJ0uqVWehrAz2EBl1CrzJ3MBjLBHbULJh8fI44J+7CpmCrgg7r5sjSRrlObDGdfUh+I0Ukp265XD92j99QW9Nm0AVmM02racfkIGMWXET/gZBfRzyhFnN+P02cPjAQTYnE3KdLwj/v/vNvhsbvNq9QYBSZ7ARHYD0mHALYgaIJQETDgcB+xaQIogmcauwwffMrCRc6YAzFXl5RWjJ7copDAxJch2MAoyyYE6ZR1jWuOnn40ZBRZfBtDWImnEgZOxtA3DqIDK3uaeJlBICIxzfvCA3sgivhoAjqvVpQI31mszGvziq6IdHd6WcXTWsEzmpIU83oi0tyY/JdUqUuk6STL42DEYqm3oO+VraLMOnVHR18DGqeqKk8DzzFu0SaNlshlTEOb1BT13TsQ3r0kU2hbf2BmMNtBlIVeB0k45qwVFGhVOxsU7nHu/BQtPz5addVHdr9zYq42pySVkjE+R47sFX5sq8Q4ikAtfzajN6kysXziOz2Z7PKsvT5i2eavy07y4oeeZDIMdzRgiPLYJYMeFlHBQSZw+2E1qwB1ejVA0WP7zPrNoCq+sq3DPF8C9OHefFSslSR7WI/0kAq21QpudVVX+rAk2WDRzWlwlJERJ8RfEc5AdYNziMXzqFUwPhbkA8GLYqI0FUhONrH5Rw31ZgRVGFCu1gYjuiaklRTG/0bCI2aUsdqjyZXBsE5YWl5rcx1C2/WLKhn4KTOI+CMpcSC7p3aP12XvcxcYIwvJYMjj9HreI7CvUfGxHb+nd4/Wj96xAhEp3Db1E0rKitxqqhzBdGTxEv2ETZbKoXxuVsUCAYFCH4jKcMdFmYoDpGzr9Ot3EfLRT0Sr29EM6aU5Ov1zP7td2ZxPuecHYgLQtkEx0AyGMfEzBCVzSvrrBxtTbDpLo8Qyc9UflS44ReR0yvuKMH78HbUpT/4yU1tRKXD7EATDfgW7UOhYla3+2TRV5srdyVVWH3JVE5mJMCD2HAB5ey9myhh2jZ1SwNCEOACtYpJui+Jqj+oFQMyLqxJoU7lVbs0YG12ZeJvuQS0L+bSg+p2p/BplFLVR97D/St8DuyRNOWrTAtliaJFPRXu8h5KekEV+MgmQXw0BXa9KF2lhtxNjhwd3y4ADOrEF9yQC2Pd6kXnFJXnDSV5xeKtHUEOERKIr2xm77vIRSZaxLQ69//YPFwyeh5Rx8x5zrAmljO6onDpaie4nyu0YFd8l205o7rQMdq9VpQz/6JTtonYuDkyqOEDZBT8w9J/H3YVGFTKH9e5B3nNGwaekXo0qJj2QvCMHsqc6we7FKQJkrFUDjEcCxniYoRzmAwXVcOGb4kaLBPi93oVgjEP3L18AWXhRfRW1iQ1epBtv23J5jcbW3iYBkakFQGaTMa7z0bvm2OOvzVwc7NfQD7P10aWamNip8ZXPNfR6Olt3VvvcK7OFp1YriandyWM+jTYXvhgtFpZIJqxns+4DgwT+MziZ/QYpN09BfodCgJnbL7tN+Wzwqsm5WZ4Cq1Jy4olUtSPU6nPAcbpU+HPaoNSqZeWw5lLweDuNZCYU4ZVAyHPLbFC6aPnh5K0Vu0SK8bQa0EuCFcoIRJ5sZTNT9DMpsi3LP18ApdwDkaClhgiUkgCxlqpqbhgxwcOtbGdhk8InmH3CIqp55mEqZm5pkgg6JRt+b9rq2JB4ThiFIf/bJ1Z4FzdzxtMdIzwwv7Uo0tjoHzQGTWzLQH4cReeyT9otZV9pOxpu6OdUJE/uzBTgSulSBUxbC+ckz2rjQXv93/RW/ZQAR8CwmbqCJTtbYyZeCwe8ZML8tNvXAuxaZT4Qm16B9DdzvcQnPmA7DGwtJhqT6BphCbvDv8uCSqfbL8Oq4W17QS5QKXsPzQpXCgosd0GG5vjH3n0w2mKSS8WlRLqwOJYqEZkDmMgex79XEnR6rV48a+r1Ov4eZBCXGSLevXvjw3yGYjo+FjbPzD7OTMv7M+L9lwtXJByZqN8uiDRr++2TeRlMzbuQBB8O6GBLZ3qoBM+a6TqzVL9APauJQY+L26+xg8zwaH2irEyI+1ikbQyk3EsSKaWYerIXxOopKQAr1fRgzw7b3LihdCyMjaNj6sqeDv8EF/r5a/QtQSwMEFAAAAAgAAAAhAEL5XEPeBwAAWxIAABgAAABjb250ZXh0LXN0YXJ0ZXIvdHJhaW4ucHmFWG1v27YW/u5fQaS4kOTIit12GxZcF8g2fxjQdUOarh90BYMWGUu13iJRju0s/33PISlbclLcAmko8ryf5xwe5uLi4u6xZJlUStYNSwuflYVkhdypidlkIm1Una5alZYFK1sVsE8lq3i84WvZsLJm92mGRSGlkCK4uLgY3ddlznKuEpbmVVkrJneVz7Jy7bPmoVY+U7xIDFXNC4Fflu5Wf5mTFTQ88lp0Z0VZ58tuczT6uLi7W9x+ZnPm8FUsnNEbtuBxwmBqlUmWNoyzRla85kpCP8+xew1T60YxBY/jBEexdnrygakkrUUwuru9+f2TFsk54zF+BIchK7Za4UesWMxjFq/wE8dMrAQTMX6EcIKmylLleqO/bz7+/psxCpwxOAQoeY/ijz9/W5DZrpNInqlk7/jMabhqyVJBH6usjDdYeqPFX0QZTGej25u7BS3fjUYjIe9ZLnnh7hrvesTwr5ZgL1jT5rTHrpBPfWqJ67xx6/LxnBqpcLWccDvesntkEkSAAP1q9PfWfkVeJ0qUyuU+W72ieLzXPDuf7YntkFaGsmNNi1SlPEsP0s1LIYEFIGY+m1lRKZzCNvKsiF2HyZxoRTxtJPubZ61c1HVZaxGesaFYIzIGOi7JNNs6Shxw2LkAdQ51Mc+k1xNpbA9DfTCGmKAtUriQu5OZz2aedmepQ8CLNaz2ovOtwou0vDfs14Q2dPGs67KtsMr2AfsM2SkM/Mp4Rmdx2WaCrbDgRSwzifVeQ5sCw6nEgn5gRRordzG3frz32VsyzGdfu60ffYbd4CfPP/rV/VvztJiH4btpcIztfN6HGpMZYjoLIjZmP0YIUJLeK3BMu50XIr/0LIHm6UBwB1sjNngPM+OjtPdRB4O8zGWhGjcuszYvbD5yZFBD0e72Y4DUza56YHUPk9wbj9/qXBwoF4Yp8tglQ8V0inBMrcJF6yFA+wxt5SCL+SfkocOcaKA4DG0zCdJCyJ2rTOZVB/7z0jAp3xFnFToLJwp5BNV2vTL0BH3fQAVaDMtBK6MSqn32aLRoqWD96kRWEW3sDEOjuCILVYvu5ea8cm30fF1e44PneZQD4xk1PXLOJMDsaTEPWq+7pbilhSn1rc9cRBafXlet8M03Kr2BzwdjTKKlUOt21+Pt5crYj54OUatOBjwh3CEO00jH3SfnNLL03lDyg5GclQ080rmYBj4Lza6mg5VLhBE95Whm4lNEe4WMiyXVYepC23qXK83eDi374kTanNiacpSgyooAyHeukeUdTx5luk6McFxiCCFIvVNvNOR9QYpnIKaGaFm9np1Nwy7nxORqQgIsVtXEiAn30YlYNAGvKlkIAP7xysidMHdDpbb3vCvq8Lqna2M2vgGSLNpcUnUftUeDWiITTqw224gxAupT537wWUKZ6GpoXXOR6nK1VWTDbjL2XW5E4Kz6jBXUqJ82cn/NdF8Ya0u8E+zRXQw+QOPTly6OIFUSN5j3bPo6qWgpIdE5VJq4rGXTw8kAJjZOYhgnw9Mj03Z2GAk3EWVMDE5J0Dcf88VAUH0mw8oB5iAk/GbkjPkpwckxwQRbY4dPvcwEBIvOk7HBrteHR3viHruzCR9zwyasYcQnknAyozIkTntP6SHJNEy6jCoa3XiWYW5C2dJNRdkKqBh5Vksu9qAqFM4aDEm4La5+MReUEaEL45QDRMXd0h0NR9oKY6PkuTcME9mlfXrwbBMTLbrYKXbrfruguJlqOorrEx5bjaGjOHZ0aEvakBO9tbiL22CefGG17hN98RbtWIUzGod0EqihZxiPjUdWgT2keLj2FoCrBM90XfDsiM+uasThDKTfXoLUcJ4hjGhT3zSi/4tD3C9ke2pxuH1B84bdCEwjJab2qmxSGkVgn9ziXnlM8B9lv+G5tG8FVsZxi+FZPaaxDF5IU+UGPHMTAS9Mr67eRq+ZRTempoVp/3lrjat65momgDOWlGAahzRS56YDJXOabRPqZFzNzXzAV42LYvjAgp9/PrWWxNzK+g6PXpmWUI9aliBhojXrltYHsz7QeqHXxm76/tJ9U3kOOu362B618baftpWgHKEp4pzSZZP13Z43RAZAJOoOPyCFmBBs0evAOAOReA0ZNSFiMte2jEX3XmiL4YhOvsiqmb+bGqvn9BzRFZaKuX7yWNF0jb4655vYJKiVst7TLfB89JtEnyZqrehy1m8Iw0iCeXAr6TfbqcoxDXUCXVg70yPzD1hMrRNnQdAyQ0e74kTDi0tvHudGMxmhGwz4rUshySZ2k+1za/5rdA9VvwRDH0DYtrKRFchZLgtU33KpZ+3lMkcRLJeOnWPNE5nXazx4G6MeH9Sdu73gpl63NDv+RV+1K2QT46lMZT5fLkUZL5fekS/gQiy5ZXCdyYRSiKep2ldynhbAHWDC20zR8+37XORTx3WflbzHRwAynGWlrJ1NoC0lEUC+wVOdkqiPKPZrViD+VwqnUgVU73jO0xOe/izxT/KPKfiA/YlGVXfN/prd/vE5cE4dWb9WXj4vl34Pm2fwJwMDWlns6+9Tuk5m3jv/K56I8ZkZzqcj6zMzvE9H5mfnxI4SphA4urMZ1KFfwUM0JZp1cM+IBZrN6Y8IQ8UOgQuBHsOEp831h9n02TEthVwl6Z436CNE35UT9Ubj+sue0/ftiZiu3z93ekzhbKLr2TT4Yf2Kwn8BUEsDBBQAAAAIAAAAIQApoI/l4QMAAFULAAAfAAAAY29udGV4dC1zdGFydGVyL3Rlc3RfY29udGV4dC5weZ1WW4+bRhR+96+YpzIkmF1I3KSReFgl2ypSmkrpti/IQgMcm9nltjODt94q/z1nBgzYxiEK8gWY73znMt85wIu6EooUTGUL3p43JVcKpFpsRFX0V25RJQ+kg9RMJT0+ZsnDExPp4VoJxkvCJFGLxSLJmZTkfVUq+E/RnuwOf94zCfa7BcEjhQ3R9yNWsnyveEIl5JtuUR9PXGWtV7eK7yFR9ODVIVbZFCB4wnLLIYkApiC4Ew04vfX5IXkKEWw2yBTcSAlC8aq8FaIS1PoCdc4SID0twXQO7tx6b9mjwAwZxuqa8Evg2yxGEntxnFe/cJIXL3ckIN6Vrr8rH4Wivrvy7H79EVfD3QsN21SC7HQo1HeI55Cl/vr2usemzwju4ywrUUSHK/rokBDx1+1nbQiQdHBkcmCmEjd5UUl1+9iwnKbPoYfopeu/fbV69fqNgynligUeLH+dNZZNgQS28WlKKoM3g9EmZ+pywGEXp4laR6CTvp51qUlDg/cGp/ORGjOd6LHV8R7CDsQ+qplgBSg428oak1EuR4VzlvNnoFYGLFfZHlXp/TaEUIfWFhvEWmOc6BOtlp7rj5dlxjeqXff1uuuv+mVRPUmtCYsxhsQWixP9l8Sx/ktZ2t5k1qCLrUMi/JjwtoKlHEolae0YriGuTAsRloMrLbgH2Dt6OGjd1S5XUEh6on4N44ZMg8B0DbYgRasT5AF977RCHrBoPIHt8g3vdRF2L7NJQJ030qSGzEY5h8SwfDOMy2nGgpc/TTm5fEF02xCruw75Gm0dQnUiS+PbvqL+i8z+3vw6O9q29GGJLVrIbSCVoNTsHu7NvW2firnTaZRUZcr18JOnemYOkQ6JtdiUK5qSFnhDQS0D39a61TtZ6G1U7p9/fbj9ez3VZG2mTEvZkgxFjd082Y1/mLmNTTWGum9/AJtmBnrtTWI/gZQHYKOBrD+/ujBPOhMfYeZRpq0kZtxfzgSlDXc4AtLBsLucnUOxCa73ap4KebWlr+1J07FRNiSXXfA0hrdVmy7AEe52fs865D8/gvTGnMeSzKo8rRp1qsMRze8sl0D/F+E7v9WfaPV39+Xm4+ev5BdyvvTvzaePH76Opq9DMi5VJfamw7WuR3O61fdqgFcqA4FvFRkrt5B+xwRHmt7jAAdzfGmn27piBIZ1BFFMnQ2cLivdagOQl9sc2o4cQUOB5cSXtWcoA8OlB9VZESb7cyy+ri7h6ki/+Axv3dpXOZSH88n8PlfzfF0lxzd/muukXiZLnfpsm43Z+mabrr5mWyz4hkRRic/9CB+jAbGiqECrKLJamQ7vyHgX3/2+AVBLAwQUAAAACAAAACEAAgHfhLABAABSAwAAGwAAAGNvbnRleHQtc3RhcnRlci9iYWNrd2FyZC5weXVSPW/bMBDd9SsOylDKseSmQJcAGgJ0D1C0k2EUZ5Ky2FKkTFIyol/fIyUrNoJwInHv3scd8zz/KXuNXEJoJXhtL2CGTjrFUYOQwQ4OLiq0gOCVOWkJaFC/BcWhR++rPM+zxtkOOiSQ6nrrAvizC1mWCdmAsa77c0T+74JOsPMWxLCFEyqzBWXG4jkDOg/w6/XH6zO41Yry9AiDMxX89qSpNTh78bGJ60GQEwJZqiRvYtirA9Q1fK0S39z6HuSj7tXd54irszOQFy5NkE4KCi/AE16KCl6A266zBoJD4zUGRXdhpTdfAmDTSB5SfNRqSsXZ3AQ17McdaUBjHYykBudDKo3oFBoaQA1+6Ni4uYFMxU5Lw6YiIWXvCfS0Y0SziXahXLuzhIjx7PEvmVCjZIriSR1wiRXPEQNviWSquO3fWHFfiAN9rOemtYLjabGWMLOj+bpi1lHFlGXsWCMk5GFFpjlGPvot7EPeK8+tCDzG4O9ay57j0jaRQCwEYrvMTPUsbnXlKnZJdJ5QDP8ky++3X2bP7mbWFuXdu2yJgn3bkJWoo6IILf8k2byb4pD9B1BLAQIUAxQAAAAIAAAAIQD3JpgPDwcAAKoNAAAZAAAAAAAAAAAAAACkgQAAAABjb250ZXh0LXN0YXJ0ZXIvUkVBRE1FLm1kUEsBAhQDFAAAAAgAAAAhAEL5XEPeBwAAWxIAABgAAAAAAAAAAAAAAKSBRgcAAGNvbnRleHQtc3RhcnRlci90cmFpbi5weVBLAQIUAxQAAAAIAAAAIQApoI/l4QMAAFULAAAfAAAAAAAAAAAAAACkgVoPAABjb250ZXh0LXN0YXJ0ZXIvdGVzdF9jb250ZXh0LnB5UEsBAhQDFAAAAAgAAAAhAAIB34SwAQAAUgMAABsAAAAAAAAAAAAAAKSBeBMAAGNvbnRleHQtc3RhcnRlci9iYWNrd2FyZC5weVBLBQYAAAAABAAEACMBAABhFQAAAAA=">Download context starter ZIP ↓</a>
+   <ol><li>Unzip, read README.md and run <code>python3 train.py</code>. Compare the healthy, saturated and blocked starts at steps 0, 1 and 2.</li>
+   <li>Replace the numerical derivative in backward.py with the training rule from Backpropagate through normalization. Check every parameter against loss differences.</li>
+   <li>Compare loss on four unseen letter pairs using only training statistics. Save your edit, a failing counterexample and your explanation for review. The page does not grade them.</li></ol>
+   <details id="contextSolution"><summary>After trying · compare a solution</summary>
+   <p>Extract separately to keep your edits. This version uses the analytic derivative.</p>
+   <a download="context-reference.zip" href="data:application/zip;base64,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">Download context reference ZIP ↓</a></details>
+  </section>`);
+ }
 }
 
 function searchProject(l,d){
@@ -1903,6 +2776,7 @@ function mountLab(l,i,d){
  experiments.set(id,panel);
  if(i<4)track(l,d===0&&i===0);
  else if(l.id==='states')statesLab();
+ else if(l.id==='csp')cspLab();
  else if(l.id==='partials')partialLab();
   else if(l.id==='reverse'||l.id==='neuron')neuralLab(l);
  else if(l.id==='xor')xorLab(l);
@@ -1916,6 +2790,11 @@ function mountLab(l,i,d){
  else if(l.id==='batches')batchesLab();
  else if(l.id==='normalization')normalizationLab();
  else if(l.id==='normBackward')normBackwardLab();
+ else if(l.id==='hierarchy')hierarchyLab();
+ else if(l.id==='tokenizer')tokenizerLab();
+ else if(l.id==='attention')attentionLab();
+ else if(l.id==='block')blockLab();
+ else if(l.id==='nextToken')nextLab();
  else lab(l);
 }
 function render(){const l=current(),i=pos(),d=state.depth;document.title=l.short+' · Intelligence Lab';document.body.classList.toggle('dark',state.dark);document.body.dataset.layer=d;
@@ -1936,7 +2815,7 @@ function render(){const l=current(),i=pos(),d=state.depth;document.title=l.short
  if(d===2)$('#read').innerHTML=`<details><summary>Refresh the prerequisite</summary><p>${extension[1]}</p></details>`+l.derivation+`<h2>Check the assumption</h2><p>${l.trap}</p><details><summary>Go deeper</summary>${extension[2]}</details>`+references(l);
  if(d===3){codePanel(l);$('#read').innerHTML=`<h2>Run it yourself</h2><p>Predict the output first. Compare it with the recorded run, then copy the program into a local Python 3 file. Change one input and explain the difference.</p><details><summary>New to Python?</summary><p>Save the copied text as <code>trial.py</code>. In Terminal, type <code>python3 </code> followed by a space, drag the file into the window, then press Return. The page does not run your edits.</p></details>`+references(l)}
  if(d===4){assessment(l);$('#lab').innerHTML=`<h2>${i===lessons.length-1?'Defend your design':'Reasoning checklist'}</h2><ol><li>State your assumption before calculating.</li><li>Trace a new input by hand, including units.</li><li>Give a counterexample and a test that would catch it.</li></ol><p class="small">Only the number is graded. Review your explanation independently.</p>${i===lessons.length-1?'<p>Compare the learned and zero estimates. Report training loss, route cost and nodes removed. Reverse the tie order. Which part of your result survives?</p>':''}`}
- searchProject(l,d);characterProject(l,d);if(l.id==='reverse')autodiffProject(d);
+ contextProject(l,d);searchProject(l,d);characterProject(l,d);if(l.id==='reverse')autodiffProject(d);
  if(l.id==='function'&&d===3)$('#read').insertAdjacentHTML('beforeend',`<section class="kit"><h2>Can you calibrate a balance?</h2><p>A cup with 2 mL of liquid weighs 11 g. With 5 mL it weighs 17 g. Predict the reading at 7 mL before opening the file. Which part is measured in grams, and which in grams per mL?</p><p>Run <code>python3 measurement.py</code>. Expect the first assertion to fail. The file walks you through indexing pairs, finding a rate and offset, then looping over new volumes. Fill both gaps and write a test that catches a missing cup. Keep your work separately; this is practice, not graded.</p><a class="kitStart" id="measurement" download="measurement.py" href="data:text/plain;base64,IiIiQmFsYW5jZSBjYWxpYnJhdGlvbiDigKIgc2F2ZSBhIGNvcHksIGVkaXQgaXQsIHJ1biBweXRob24zIG1lYXN1cmVtZW50LnB5LgoKQSBiYWxhbmNlIHJlYWRzIHRoZSBtYXNzIG9mIGFuIGVtcHR5IGN1cCBwbHVzIGEgc2FtcGxlLiBBc3N1bWUgdGhlIHNhbWUKbnVtYmVyIG9mIGdyYW1zIHBlciBtTCB0aHJvdWdob3V0IG9uZSBydW4uIEVhY2ggcGFpciBpcyAobUwsIGdyYW1zKS4KCjEuIEJlZm9yZSBjb2RpbmcsIHByZWRpY3QgdGhlIHJlYWRpbmcgYXQgNyBtTCBmb3IgdGhlIGZpcnN0IGN1cC4gV3JpdGUgdW5pdHMuCjIuIFN1YnRyYWN0IHRoZSB0d28gY2FsaWJyYXRpb24gcmVhZGluZ3MsIHRoZW4gZGl2aWRlIGJ5IHRoZSBjaGFuZ2UgaW4KICAgdm9sdW1lIHRvIGdldCBncmFtcyBwZXIgbUwuIFdvcmsgYmFja3dhcmRzIGZyb20gZWl0aGVyIHJlYWRpbmcgdG8gZmluZAogICB0aGUgZW1wdHkgY3VwJ3MgZ3JhbXMuIE5laXRoZXIgdm9sdW1lIGhhcyB0byBiZSB6ZXJvLgozLiBSZXBsYWNlIGJvdGggVE9ET3MuIFVzZSBhIGZvciBsb29wIHRvIGJ1aWxkIGEgbGlzdCBpbiByZXF1ZXN0IG9yZGVyLgogICBBbiBhc3NlcnRpb24gc3RvcHMgdGhlIHByb2dyYW0gaWYgaXRzIGNvbmRpdGlvbiBpcyBmYWxzZS4gSWYgeW91IGZhaWwsCiAgIHByaW50IHRoZSB2YWx1ZXMgYW5kIHRoZWlyIHVuaXRzIGJlZm9yZSBjaGFuZ2luZyB5b3VyIGVxdWF0aW9uLgo0LiBBZGQgYW4gYXNzZXJ0aW9uIGZvciBhIGRpZmZlcmVudCBsaXF1aWQuIEdpdmUgYW4gaW5wdXQgdGhhdCBjYXRjaGVzCiAgIGEgcHJvZ3JhbSB0aGF0IGZvcmdldHMgdGhlIGN1cC4gRXhwbGFpbiB3aHkgdGhhdCBpbnB1dCB3b3Jrcy4KIiIiCgoKZGVmIHByZWRpY3QoY2FsaWJyYXRpb24sIHZvbHVtZXNfbWwpOgogICAgZmlyc3QgPSBjYWxpYnJhdGlvblswXSAgIyBpbmRleCAwIHNlbGVjdHMgdGhlIGZpcnN0IHBhaXIKICAgIHNlY29uZCA9IGNhbGlicmF0aW9uWzFdCiAgICAjIGZpcnN0WzBdIGlzIG1MOyBmaXJzdFsxXSBpcyBncmFtcwogICAgIyBUT0RPOiBjYWxjdWxhdGUgZ3JhbXNfcGVyX21sIGFuZCBjdXBfZyBmcm9tIGJvdGggcGFpcnMKICAgIHJlYWRpbmdzX2cgPSBbXQogICAgZm9yIG1sIGluIHZvbHVtZXNfbWw6CiAgICAgICAgIyBUT0RPOiByZXBsYWNlIHBhc3Mgd2l0aCByZWFkaW5nc19nLmFwcGVuZCh5b3VyIGV4cHJlc3Npb24pCiAgICAgICAgcGFzcwogICAgcmV0dXJuIHJlYWRpbmdzX2cKCgppZiBfX25hbWVfXyA9PSAnX19tYWluX18nOgogICAgY3VwID0gWygyLCAxMSksICg1LCAxNyldCiAgICBhc3NlcnQgcHJlZGljdChjdXAsIFs3LCAwLCAyXSkgPT0gWzIxLCA3LCAxMV0sICdjaGVjayByYXRlLCBjdXAgYW5kIG9yZGVyJwogICAgYXNzZXJ0IHByZWRpY3QoWyg2LCAxNCksICgyLCA4KV0sIFs0LCA0LCAwXSkgPT0gWzExLCAxMSwgNV0sICduZXcgY3VwIGFuZCBsaXF1aWQnCiAgICBhc3NlcnQgcHJlZGljdChjdXAsIFtdKSA9PSBbXSwgJ25vIHZvbHVtZXMgbWVhbnMgbm8gcmVhZGluZ3MnCiAgICBwcmludCgnVGhyZWUgY2hlY2tzIHBhc3NlZC4gQWRkIHlvdXIgb3duIGNvdW50ZXJleGFtcGxlLicpCg==">Download Python starter</a></section>`);
  save();
  $('footer').innerHTML=`${i||d?'<button id="back">← Back</button>':'<span>Start here · No prerequisites</span>'}<button id="next" class="go">${d===4?i===lessons.length-1?'Review from start':'Next: '+lessons[i+1].short:['Explore','See the math','Read the code','Test yourself'][d]} &nbsp; →</button>`;
