@@ -1,4 +1,26 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Intelligence Lab</title><style>#graph.examGrid{max-height:none;font:14px/1.5 var(--mono);margin:10px 0;color:var(--teal)}
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Intelligence Lab</title><style>
+.mdpTable{border-collapse:collapse;width:100%;text-align:right;font:inherit}
+.mdpTable :is(th,td){padding:3px 5px;text-align:right;border-bottom:1px solid var(--line)}
+.mdpTable .mdpCurrent{background:var(--paper);font-weight:bold;color:var(--teal)}
+.mdpTable tbody tr:last-child{color:var(--teal)}
+
+#graph.skyGrid{max-height:none;margin:10px 0;font:13px/1.6 var(--mono)}
+.skyPlans,.skyRow,.skyDraw{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.skyPlans>div{flex:1;background:var(--paper);border-radius:8px;padding:6px 9px;border:1px solid var(--line)}
+.skyPlans b{float:right}.skyPlans .winner{color:var(--teal);border-color:currentColor;font-weight:bold}
+.skySplit{background:var(--line);height:7px;border-radius:6px;overflow:hidden;margin-top:10px}
+.skySplit>div{background:var(--teal);height:100%;margin-left:auto}
+.skyRow{margin-top:6px}.skyRow span:last-child{margin-left:auto;color:var(--teal)}
+.skySum{margin-top:7px;text-align:right}.skyDraw{flex-wrap:wrap;margin-top:10px;font-size:13px}
+@media(max-width:420px){#graph.skyGrid{font-size:12px}}
+#graph.gameGrid{max-height:none;font:13px/1.6 var(--mono);margin:10px 0}
+.gameGrid>div{display:flex;gap:4px;align-items:center;margin-bottom:5px;color:var(--muted)}
+.gameGrid>div>*{flex:1;text-align:center;border-radius:5px;background:var(--paper);padding:3px 0;border-top:2px solid var(--line)}
+.gameGrid>div:last-of-type{padding-left:0}.gameGrid b{display:flex;font-weight:400}.gameGrid b span{flex:1}
+.gameGrid .read{font-weight:bold;color:var(--teal)}.gameGrid .skip{color:var(--hot)}.gameGrid [aria-current]{outline:2px solid var(--teal);border-radius:4px}
+.gameGrid small{font:12px/1.4 system-ui;color:var(--muted)}.gameGrid~* #trace{min-height:4.4em}
+@media(max-width:420px){#graph.gameGrid{font-size:12px}}
+#graph.examGrid{max-height:none;font:14px/1.5 var(--mono);margin:10px 0;color:var(--teal)}
 .examRow{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--ink)}
 .examRow b{width:20px}.examRow span{flex:1;text-align:center;line-height:34px;border-radius:7px;background:var(--paper)}
 .examRow .single{background:var(--teal);color:var(--paper);font-weight:bold}.examRow .gone{background:transparent;color:var(--muted);border:1px dashed var(--line);line-height:32px}
@@ -1873,8 +1895,8 @@ const cspLesson={
  intro:'Algebra (A), Biology (B) and Chemistry (C) share students in every pair. No pair can sit at the same time. Algebra can use periods 1, 2 or 3. Biology and Chemistry can each use only 1 or 2.',
  pred:['A student suggests Algebra in period 1. Can you finish that timetable?',['Yes, put Biology in 2','No, both other exams need 2','It depends on the order'],1,'Biology and Chemistry would collide in 2. Algebra must take 3, even though each neighbor separately allows Algebra to take 1.'],
  base:'In graph search you wanted a path. Here you want a complete assignment. Each exam is a variable. Its domain is the set of periods it can still use. Each link is a constraint: its two exams must differ. This is a constraint satisfaction problem (CSP).',
- experiment:'Filter only stops after all forced deletions. Next advances one event. A choice bets on a period; propagation removes options that cannot work under that bet. If a row empties, backtracking restores every row before trying a sibling. Finish runs to the first solution or exhausts the choices.',
- task:'Select Filter only, then Next to try A = 1. Step until Backtrack. Which rows come back? Finish and note the tries. Switch from Alphabetical to MRV and repeat. Now choose Two periods: compare Filter only with Finish. Finally drop the B–C link. Can those exams share a period?',
+ experiment:'Filter only makes no guesses. Whenever one exam has just one period left, cross that period off every linked row. Repeat until nothing changes. That is propagation. A try, in contrast, chooses one of several periods. If a row empties, backtracking undoes the try and its consequences.',
+ task:'Select Filter only, then Next to try A = 1. Press Next until Backtrack. Which options return? Press Finish and note the tries.</p><p>Switch to minimum remaining values (MRV): pick the unresolved exam with the fewest options, breaking ties alphabetically. Both orders try earlier periods first. Press Filter only, then Next. Which exam did you try? Finish and compare the counts.</p><p>Choose Two periods. Compare Filter only with Finish. Then select Drop B–C and press Finish. Can those exams share a period?',
  heading:'What does a surviving value prove?',
  derivation:`<p>Write D(X) for the remaining periods of exam X. For a candidate t in D(X), inspect one neighbor Y. A <em>support</em> is a period in D(Y) that differs from t. If none exists, no complete timetable can use X = t.</p>
  <div class="eq">Keep t on X → Y if some u ∈ D(Y) has u ≠ t.</div>
@@ -1883,7 +1905,7 @@ const cspLesson={
  <p>The empty set rules out this branch, not the entire problem. Restore all three domains. A = 2 fails symmetrically. A = 3 leaves a choice: B = 1 forces C = 2. Trying every remaining value covers every possible completion because the next exam must take exactly one of them.</p>
  <h2>Spend the first guess differently</h2><p>Minimum remaining values (MRV) picks the unresolved <em>variable</em> with the fewest options. Sizes are 3, 2, 2, so pick B, breaking ties alphabetically. A separate rule tries values in ascending order. B = 1 forces C = 2, which forces A = 3. MRV can expose trouble early; it does not guarantee less work.</p>
  <h2>Three exams, two periods</h2><p>Remove period 3. Every row is {1, 2}. For every link, 1 has support 2 and 2 has support 1. Nothing is deleted. But either choice for A forces B and C into the same remaining period. Three mutually conflicting exams cannot fit in two periods. Separate supports need not fit together.</p>`,
- trap:'A fixed point means this filter ran out of deletions. It is neither a solution certificate nor a proof of failure. A stronger rule that considers all three exams together could detect the shortage.',
+ trap:'A fixed point with several choices left means this filter ran out of deletions. It proves neither success nor failure. A stronger rule that considers all three exams together could detect the shortage.',
  code:`def solve(domains, edges, mrv=True):
     tries = 0
     arcs = [(a, b) for x, y in edges
@@ -1928,7 +1950,7 @@ print(solve(exams, links))
 exams['A'] = [1, 2]
 print(solve(exams, links))`,
  codeGuide:'The second output in each pair counts attempted values, not forced deletions. Compare alphabetical order with MRV. For the last run, predict what happens if you replace links with links[:2] in the final print. Which constraint did you remove?',
- question:'Four linked lockers must differ in color along the chain W–X–Y–Z. W is red. X allows red or green, Y green or blue, Z red, green or blue. How many individual color options does propagation delete in total?',answer:'3',
+ question:'Adjacent lockers in the chain W–X–Y–Z must differ in color. W is red. X allows red or green, Y green or blue, Z red, green or blue. How many individual color options does propagation delete in total?',answer:'3',
  hint:'Follow the forced colors from W. Count removed options, not remaining colors.',why:'X loses red, so Y loses green, so Z loses blue. That is three deletions. Z still has two choices.',
  transfer:'Explain why a legal color at each end of a link is not enough to guarantee a complete coloring. Which choices would you undo on failure?',
  sources:[B('csp/csps','2.1 · Constraint Satisfaction Problems'),B('csp/solving','2.2 · Solving Constraint Satisfaction Problems'),B('csp/filtering','2.3 · Filtering'),B('csp/ordering','2.4 · Ordering')]
@@ -1970,6 +1992,363 @@ function cspLab(){
  $('#csNext').onclick=()=>draw(+slider.value+1);$('#csPrev').onclick=()=>draw(+slider.value-1);
  $('#csEnd').onclick=()=>draw(frames.length-1);
  $('#reset').onclick=()=>{cspLab();$('#reset').focus()};start();
+}
+
+// Path IDs are moves, not visitation ranks. Only the reply permutation varies.
+function gameTree(x=2){return {A:{A1:[5,3],A2:[7,6]},B:{B1:[x,1],B2:[0,9]}}}
+function gameSolve(tree,prune=true,reverse=false){
+ const visited=[],skipped=[],frames=[],labels={};let leaves=0,move;
+ function frame(id,kind,note,a,b){frames.push({id,kind,note,a,b,labels:{...labels},nodes:visited.length,leaves})}
+ function visit(node,id,depth,a,b){
+  visited.push(id);
+  if(typeof node==='number'){
+   leaves++;labels[id]=String(node);frame(id,'Payoff',`${id} ends the game. Return ${node} to MAX’s choice above.`,a,b);return node;
+  }
+  const max=depth%2===0,role=max?'MAX':'MIN';
+  const keys=Array.isArray(node)?[id+'L',id+'R']:Object.keys(node);
+  if(reverse&&depth===1)keys.reverse();
+  let v=max?-Infinity:Infinity;
+  labels[id]='…';frame(id,role,`${id}: inspect ${keys.join(' then ')} unless a bound stops us.`,a,b);
+  for(const [i,key] of keys.entries()){
+   const child=visit(Array.isArray(node)?node[i]:node[key],key,depth+1,a,b);
+   if(!depth&&child>v)move=key;
+   v=max?Math.max(v,child):Math.min(v,child);
+   if(max)a=Math.max(a,v);else b=Math.min(b,v);
+   const more=i+1<keys.length,cut=prune&&more&&a>=b;
+   labels[id]=(more?(max?'≥':'≤'):'')+v;
+   if(cut){
+    for(const k of keys.slice(i+1)){
+     for(const path of (depth===1?[k,k+'L',k+'R']:[k])){skipped.push(path);labels[path]='×'}
+    }
+    frame(id,'Cut',`${id} ${labels[id]}. ${max?'MIN can already hold MAX to '+b:'MAX already has '+a}. Skip ${keys[i+1]}${max?'':' and both leaves'}.`,a,b);break;
+   }
+   frame(id,more?'Update':'Return',`${role} at ${id}: ${more?'so far '+labels[id]+'. Continue to '+keys[i+1]:'return '+v}${!depth&&!more?' · choose '+move:''}.`,a,b);
+  }
+  return v;
+ }
+ const value=visit(tree,'Root',0,-Infinity,Infinity);
+ return {value,move,visited,skipped,frames,leaves};
+}
+const minimaxLesson={
+ id:'minimax',group:'Decisions',short:'Adversarial game trees',title:'Who gets to choose the next move?',instrument:'Trace a three-move game',formula:'MAX → MIN → MAX → payoff',
+ intro:'You choose gate A or B. A flashes 1 point, B flashes 4. A rival then chooses row 1 or 2 at that gate. You take the left or right prize in that row. The prize is your final total, already including the opening points. A offers (5, 3) or (7, 6). B offers (2, 1) or (0, 9). Your rival wants your total as low as possible.',
+ pred:['Which gate guarantees the higher final score?',['B · better opening','A · better guarantee','Same guarantee'],1,'At B your rival can force row 1, where you can get at most 2. At A you can get at least 5 whichever row they choose.'],
+ base:'A greedy player takes the larger opening score, 4, and chooses B. But the rival sees that move. Unlike a timetable, where you made every choice, this plan must survive someone else’s reply. You control the gate and the last pick, not the row.',
+ experiment:'Read the tree from the bottom up. A leaf is a terminal payoff to you. At your turns (MAX), keep the larger child value. At the rival’s turn (MIN), keep the smaller. Passing those values up is minimax. The rival loses what you gain, both players see every move, and there is no chance.',
+ task:'Press Next to enter A. Follow A1 until it returns 5. Before opening A2, ask: could an even better row tempt MIN? Step until the first Cut. What does ≥ mean here?</p><p>Finish. Switch Reply order to 2 then 1 and finish again. Compare visits, not just prizes read. Switch to Full minimax to check the skipped work.</p><p>Raise B1 left to 8. Which gate wins now? Try 5 to test a tie. Only this slider edits a prize. The rows stay in fixed places even when visited in reverse.',
+ heading:'Back up a choice, not a wish',
+ derivation:`<p>Start with the printed prizes. There is no next turn at a leaf. At a position s, let V(s) mean the total MAX can guarantee from there against optimal opposition. A child is the position after one legal move.</p>
+ <div class="eq">Terminal: V(s) = prize<br>MAX: V(s) = max V(child)<br>MIN: V(s) = min V(child)</div>
+ <p>Suppose the child values are right. MAX can select the largest, and cannot force more because MIN can hold each child to its value. MIN can select the smallest, and cannot force less because MAX has a response in every child. Starting at the leaves, this argument reaches the root.</p>
+ <div class="eq">A1: max(5, 3) = 5<br>A2: max(7, 6) = 7<br>A: min(5, 7) = 5<br><br>B1: max(2, 1) = 2<br>B2: max(0, 9) = 9<br>B: min(2, 9) = 2<br><br>Root: max(5, 2) = 5</div>
+ <p>The play is A → 1 → left. If MIN instead picks 2, take left for 7. The guarantee is a floor, not a prediction that every opponent plays perfectly. Greedy B gives up 3 guaranteed points.</p>
+ <h2>What can we leave unread?</h2><p>Alpha (α) records a lower bound MAX can already secure at a choice on this path. Beta (β) records an upper bound MIN can already enforce. Start at −∞ and +∞. Pass the bounds down. Raise α with better MAX options and lower β with better MIN options. A sibling inherits its parent’s window, not the last child’s private updates.</p>
+ <p><b>First cut.</b> A1 returns 5, so MIN at A sets β = 5. A2 opens 7. Here α = 7 ≥ β. The other prize could raise A2 but never lower it. MIN prefers 5, so skip A2R. A2 returns a lower bound, not a claim about the unseen prize.</p>
+ <p><b>Second cut.</b> Root now has α = 5. B1 returns 2, so B has β = 2. Another row can only lower that minimum. Skip B2 and both prizes. B returns an upper bound. The root still knows its exact answer.</p>
+ <div class="eq">Full: 1 + 2 + 4 + 8 = 15 visits<br>Pruned: 1 + 2 + 3 + 5 = 11</div>
+ <p>Count each entered position once, including the root. A return is not another visit. With row 2 first, A starts at 7, and A1’s first 5 cannot close that window. B starts at 9, above 5, so B1 must also be checked. All 15 positions enter. Only the inspection order changed. We cut on α ≥ β because a tie cannot improve the score and the first best gate wins ties.</p>`,
+ trap:'The 9 at B is reachable but not enforceable. Averaging the two replies would assume a random rival with equal probabilities. Neither a helpful rival nor a coin flip is MIN.',
+ code:`def search(tree, prune=True, reverse=False):
+    seen = []
+    def visit(node, depth, alpha, beta, path):
+        seen.append(path)
+        if isinstance(node, int):
+            return node
+        maximize = depth % 2 == 0
+        value = float('-inf' if maximize else 'inf')
+        order = [1, 0] if reverse and depth == 1 else [0, 1]
+        for i in order:
+            step = ['AB', '12', 'LR'][depth][i]
+            score = visit(node[i], depth + 1, alpha, beta, path + step)
+            if maximize:
+                value = max(value, score)
+                alpha = max(alpha, value)
+            else:
+                value = min(value, score)
+                beta = min(beta, value)
+            if prune and alpha >= beta:
+                break
+        return value
+    result = visit(tree, 0, float('-inf'), float('inf'), '')
+    seen[0] = 'Root'
+    return result, seen
+
+game = [[[5, 3], [7, 6]], [[2, 1], [0, 9]]]
+for prune, reverse in [(False, False), (True, False), (True, True)]:
+    score, paths = search(game, prune, reverse)
+    print(score, len(paths), *paths)`,
+ codeGuide:'Each line gives the root value, visit count and paths. Compare full search, pruning and reversed replies with pruning. Replace the 2 in [2, 1] with 8. Predict which missing paths reappear before running again.',
+ question:'MAX picks a gate. MIN selects a pair there. MAX takes one number from that pair. Left gate: (4, 1) or (7, 2). Right gate: (9, 0) or (−1, 3). What is the root value?',answer:'4',
+ hint:'Take the larger prize in each pair before comparing the pairs at a gate.',why:'Left guarantees min(4, 7) = 4. Right guarantees min(9, 3) = 3. MAX chooses left for 4.',transfer:'Explain how reversing who moves first changes the guarantee. When is a bound enough to stop?',
+ sources:[['CS188 · Fall 2026 · 6 (Game Trees I) · 3.1-3.2','https://inst.eecs.berkeley.edu/~cs188/fa26/assets/lectures/cs188-fa26-lec06.pdf'],B('games/games','3.1 · Games'),B('games/minimax','3.2 · Minimax'),B('games/minimax','3.2.1 · Alpha-Beta Pruning')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='csp')+1,0,minimaxLesson);
+extensions.minimax=['Your rival chooses a row after seeing the gate. Plan a last move for either reply, not just for the row you hope to see.',
+ 'A2R means gate A, row 2, right prize. ≥ 7 means at least 7, and ≤ 2 means at most 2. A cross marks a skipped position.',
+ '<h3>Can a wrong local number still lead to the right move?</h3><p>Imagine the hidden right prize at A2 were 100. The first prize 7 still proves that MAX can get at least 7. MIN has a row worth 5, so the exact 100 never matters at the root. But if the next game starts at A2 itself, that earlier alternative disappears. Search again with an open window. A cutoff bound is not an exact cached solution.</p>',
+ 'Which rival choice makes the biggest prize unreachable under optimal play?'];
+
+function minimaxLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Gate → row → prize</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="graph" class="gameGrid"></div><div aria-live="polite"><div id="stats"></div><div id="trace"></div></div>
+ <div id="controls">${range('gameEvent','Event',0,1,1,0)}<div class="actions"><button id="gameBack">Back</button><button class="go" id="gameNext">Next</button><button id="gameEnd">Finish</button></div>
+ ${choose('gameOrder','Reply order',[['12','1 then 2'],['21','2 then 1']])+choose('gameMode','Search',[['ab','Alpha-beta'],['full','Full minimax']])+range('gamePrize','B1 left',-3,10,1,2)}</div>`;
+ const event=$('#gameEvent'),prize=$('#gamePrize');let tree,result,ab;
+ for(const s of [event,prize])s.closest('label').htmlFor=s.id;
+ function start(){
+  prize.previousElementSibling.value=prize.value;tree=gameTree(+prize.value);ab=$('#gameMode').value==='ab';
+  result=gameSolve(tree,ab,$('#gameOrder').value==='21');event.max=result.frames.length-1;draw(0);
+ }
+ function draw(i){
+  const f=result.frames[i],done=i===result.frames.length-1;
+  event.value=i;event.previousElementSibling.value=`${i} / ${event.max}`;
+  $('#gameBack').disabled=!i;$('#gameEnd').disabled=$('#gameNext').disabled=done;
+  function cell(id,x){
+   const label=f.labels[id],skip=label==='×';
+   return `<span class="${skip?'skip':label?'read':''}" ${id===f.id?'aria-current="step"':''}>${x===undefined?id+' '+(label??'·'):skip?'×':x}</span>`;
+  }
+  const rows=['A1','A2','B1','B2'];
+  $('#graph').innerHTML=`<div>MAX${cell('Root')}</div><div>MIN${cell('A')+cell('B')}</div><div>MAX${rows.map(k=>cell(k)).join('')}</div><div>End${rows.map(k=>`<b>${tree[k[0]][k].map((x,j)=>cell(k+'LR'[j],x)).join('')}</b>`).join('')}</div><small>Left / right · bold = visited · × = skipped</small>`;
+  const bound=x=>Number.isFinite(x)?x:x<0?'−∞':'+∞';
+  $('#stats').innerHTML=`<strong>${done?result.move+' → '+result.value:f.kind}</strong><span>${f.nodes} visits · ${f.leaves} leaves</span>`;
+  $('#trace').textContent=(ab?`α ${bound(f.a)} · β ${bound(f.b)}. `:'')+f.note+(done?` Greedy B guarantees ${Math.min(...Object.values(tree.B).map(pair=>Math.max(...pair)))}. Skipped: ${result.skipped.join(', ')||'none'}.`:'');
+ }
+ $('#gameOrder').oninput=$('#gameMode').oninput=prize.oninput=start;
+ event.oninput=()=>draw(+event.value);$('#gameNext').onclick=()=>draw(+event.value+1);
+ $('#gameBack').onclick=()=>draw(+event.value-1);$('#gameEnd').onclick=()=>draw(+event.max);
+ $('#reset').onclick=()=>{minimaxLab();$('#reset').focus()};start();
+}
+
+// One decision, one possible draw. Keep weights in whole tickets until the division.
+function skySolve(clear=20, utility='linear', model='chance'){
+ if(!Number.isInteger(clear)||clear<0||clear>100)throw RangeError('Clear tickets must be 0…100');
+ if(!['linear','sqrt'].includes(utility)||!['chance','min'].includes(model))throw TypeError('Unknown rule');
+ const u=utility==='linear'?x=>x:Math.sqrt;
+ const sky=[{name:'Cloud',count:100-clear,x:1},{name:'Clear',count:clear,x:81}];
+ const rows=sky.map(r=>({...r,v:u(r.x),term:r.count*u(r.x)/100}));
+ const mean=k=>rows.reduce((s,r)=>s+r.count*r[k],0)/100;
+ const archive=u(9),field=model==='min'?Math.min(...rows.map(r=>r.v)):mean('v');
+ const tieAt=100*(archive-rows[0].v)/(rows[1].v-rows[0].v);
+ return {rows,archive,field,images:mean('x'),tieAt,move:field>archive?'Field':'Archive',value:Math.max(archive,field)};
+}
+const expectimaxLesson={
+ id:'expectimax',group:'Decisions',short:'Chance nodes & expectimax',title:'What if nobody picks the worst reply?',instrument:'Choose before the sky clears',formula:'MAX → chance → utility',
+ intro:'You have one night to collect images. Process the archive for 9 usable images, or take the telescope into the field. Clouds leave you with 1 image. A clear sky gives you 81. The forecast says 20% clear. You must commit before you see the sky.',
+ pred:['If every image counts equally, which plan gives the higher average over many such nights?',['Archive','Field','Same average'],1,'Field. Imagine five equally likely tickets: four cloudy and one clear. They give 4 × 1 + 81 = 85 images across the tickets, or 17 on average. The archive always gives 9.'],
+ base:'In the gate game, a rival could choose your worst row. Here the environment draws an outcome. It can ruin your night without trying to beat you. You choose the plan, not the weather.',
+ experiment:'At a chance node, multiply each possible result by its probability and add. At your decision node, take the larger value. That is expectimax. The forecast describes what happens. Utility describes how much each result matters to you.',
+ task:'Lower Clear to 5%. Raise it to 10%, then 11%. Which plan wins the tie? The cloud probability always uses the remaining tickets.</p><p>Return to 20%. Sample a field night. Can you ever draw the average? Now switch Utility to √x. Does the forecast change? Does the decision?</p><p>Try 26%, then replace Chance with Adversary. In this different game a rival can impose either result, so there is no forecast to adjust.',
+ heading:'Average the outcomes you cannot choose',
+ derivation:`<p>Work from the leaves. An outcome pays x images. Give it utility U(x), a score for the user. A forecast assigns probabilities to the children of a chance node. They must be nonnegative and sum to one.</p>
+ <div class="eq">Leaf: V = U(x)<br>Chance: V = Σᵢ pᵢ Vᵢ<br>Your move: V = maxᵢ Vᵢ<br>Hostile move: V = minᵢ Vᵢ</div>
+ <p>Only use the last rule if someone can and will select your worst option. In our forecast model, 20 out of 100 equally likely tickets say clear. Sampling reads one ticket. Planning accounts for all 100 without drawing any.</p>
+ <h2>What is one more image worth?</h2><p>With linear utility, each extra image adds one point. Let p be the probability of clear skies. The archive is worth 9 either way.</p>
+ <div class="eq">E[X] = (1 − p) × 1 + p × 81<br>= 1 + 80p<br>At 20%: 0.8 + 16.2 = 17<br>MAX: max(9, 17) = 17</div>
+ <p>Field wins when 1 + 80p &gt; 9, or p &gt; 10%. At equality we keep the first plan, Archive. A field night never pays 17. That number is a mean, not a promise.</p>
+ <p>Suppose the first few images matter most. The risk-averse user scores x images as √x. The jump from 1 to 9 is worth 2 points, but the next eight images add less than 2. Score each leaf <em>before</em> averaging.</p>
+ <div class="eq">Archive: √9 = 3<br>Field: (1 − p) × 1 + p × 9<br>= 1 + 8p<br>At 20%: 0.8 + 1.8 = 2.6<br>MAX: max(3, 2.6) = 3</div>
+ <p>Now Field needs p &gt; 25%. The same forecast leads to Archive at 20%. Taking √17 instead would score a certain 17 images, a plan nobody offered. Both users prefer 81 to 9 to 1. They disagree about the gamble.</p>
+ <h2>Why not cut after the cloud?</h2><p>Use linear utility. Archive already gives MAX an alternative worth 9, so α = 9. At a MIN node the first child, 1, proves the minimum is at most 1. Alpha-beta can skip the other child. At a chance node, 0.8 × 1 is only a contribution, not an upper bound. Skipping the clear child at 20% would discard the winning plan.</p>
+ <div class="eq">Upper bound = sum so far<br>+ unread probability × ceiling</div>
+ <p>If every unread utility is at most 81, a 5% clear forecast gives an upper bound of 0.95 × 1 + 0.05 × 81 = 5. That would justify a cut against 9. You need the remaining mass and a valid bound, not just the first low value. This solver reads both outcomes.</p>`,
+ trap:'Two outcomes do not imply a 50–50 split. A single cloudy draw does not refute the forecast. A rival who controls the outcome is a different model, not a more cautious user.',
+ code:`from fractions import Fraction
+from math import isqrt
+
+# All image counts here are perfect squares.
+def solve(clear, score, rival=False):
+    if not 0 <= clear <= 100:
+        raise ValueError('percentage out of range')
+    p = Fraction(clear, 100)
+    cloud, sky = score(1), score(81)
+    field = min(cloud, sky) if rival else (1-p)*cloud + p*sky
+    plans = {'Archive': score(9), 'Field': field}
+    choice = max(plans, key=plans.get)  # first on ties
+    return choice, plans[choice], field
+
+for clear in (5, 10, 20, 25, 26):
+    for score in (int, isqrt):
+        print(clear, score.__name__, *solve(clear, score))
+print('Rival', *solve(20, int, True))`,
+ codeGuide:'Each line ends with the chosen plan, root utility and field utility. Fractions keep ties exact. int leaves the image count alone. isqrt gives an exact square root for these three counts. Add 11 to the percentages. Which user switches just above the first tie?',
+ question:'Choose a fixed 7 points or a spinner paying 2, 10 or 20 points with probabilities 50%, 30% and 20% respectively. With linear utility, what is the value at the MAX root?',answer:'8',hint:'Weight all three spinner leaves, then compare their sum with the fixed option.',why:'The spinner gives 0.5 × 2 + 0.3 × 10 + 0.2 × 20 = 8. MAX takes 8 over 7.',transfer:'Why can two users agree on all the probabilities and still make different choices?',
+ sources:[['CS188 · Fall 2026 · 7 (Game Trees II) · 3.3-3.6','https://inst.eecs.berkeley.edu/~cs188/fa26/assets/lectures/cs188-fa26-lec07.pdf'],B('games/expectimax','3.3 · Expectimax'),B('games/expectimax','3.3.1 · Mixed Layer Types'),B('games/minimax','3.2.1 · Alpha-Beta Pruning'),B('vpis/utilities','7.1 · Utilities')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='minimax')+1,0,expectimaxLesson);
+extensions.expectimax=['The archive is reliable. The field usually gives fewer images, yet one clear night can outweigh several cloudy ones.',
+ 'A 20% chance means 20 tickets out of 100, or 0.2. E[X] means the probability-weighted mean of X. The symbol Σ means add the terms.',
+ '<h3>What if you saw the weather first?</h3><p>With linear utility you would process the archive on cloudy nights and take the telescope on clear nights. At 20% clear that gives 0.8 × 9 + 0.2 × 81 = 23.4 images on average. Moving MAX below chance lets you choose a different action for each sky. That extra information was not available in the original problem.</p>',
+ 'Why does a cloudy first child settle the rival’s move but not the forecast?'];
+
+function expectimaxLab(){
+ $('#lab').innerHTML=`<div class="line"><b>One night · two plans</b><button id="reset" class="quiet">Reset</button></div>
+ <div id="graph" class="skyGrid"></div><div aria-live="polite"><div id="stats"></div><div id="trace"></div></div>
+ <div id="controls">${range('skyP','Clear',0,100,1,20)+choose('skyUtility','Utility',[['linear','Linear · x'],['sqrt','Risk averse · √x']])+choose('skyRule','Field outcome',[['chance','Chance'],['min','Adversary']])}</div>
+ <div class="skyDraw"><button id="skyDraw">Sample a field night</button><span id="skySample" role="status"></span></div>`;
+ const slider=$('#skyP'),sample=$('#skySample'),draw=$('#skyDraw');slider.closest('label').htmlFor=slider.id;
+ function update(){
+  const p=+slider.value,rule=$('#skyRule').value,min=rule==='min',r=skySolve(p,$('#skyUtility').value,rule);
+  const [cloud,clear]=r.rows;
+  slider.disabled=min;slider.previousElementSibling.value=min?'Not used':`${p}% · Cloud ${100-p}%`;
+  draw.disabled=min;sample.textContent=min?'MIN chooses cloud.':'';
+  const plan=(name,v)=>`<div ${r.move===name?'class="winner"':''}>${name} <b>${v}</b></div>`;
+  $('#graph').innerHTML=`<div class="skyPlans">${plan('Archive',r.archive)+plan('Field',r.field)}</div>
+   <div class="skySplit" aria-hidden="true" ${min?'hidden':''}><div style="width:${p}%"></div></div>
+   ${r.rows.map(row=>`<div class="skyRow"><b>${row.name}</b><span>${row.x} ${row.x===1?'image':'images'}</span><span>${min?'U = '+row.v:row.count+'% × '+row.v+' = '+row.term}</span></div>`).join('')}
+   <div class="skySum">${min?`MIN: min(${cloud.v}, ${clear.v})`:`Field: ${cloud.term} + ${clear.term}`} = ${r.field}</div>`;
+  $('#stats').innerHTML=`<strong>MAX → ${r.move}</strong><span>${r.field===r.archive?'Tie · ':''}Utility ${r.value}</span>`;
+  $('#trace').textContent=min?'Either outcome is legal. The rival picks the lower utility.':`Field averages ${r.images} images. Field wins above ${r.tieAt}% clear. Archive wins ties.`;
+  draw.onclick=()=>{const ticket=1+Math.floor(Math.random()*100),row=ticket<=p?clear:cloud;
+   sample.textContent=`Ticket ${ticket} · ${row.name} · ${row.x} ${row.x===1?'image':'images'}.`};
+ }
+ $('#controls').oninput=update;$('#reset').onclick=()=>{expectimaxLab();$('#reset').focus()};update();
+}
+
+// Synchronous sweeps: no state reads a value written in the same sweep.
+function mdpRows(percent=80,n=3){
+ if(!Number.isInteger(percent)||percent<0||percent>95||!Number.isInteger(n)||n<0||n>100)throw RangeError('Invalid discount or horizon');
+ const g=percent/100,rows=[{idle:0,live:0,move:'—'}];
+ for(let k=1;k<=n;k++){
+  const old=rows[k-1],start=g*(old.idle+old.live)/2;
+  rows.push({start,idle:Math.max(4,start),live:6+g*old.live,move:start>4?'Start':'Sell'});
+ }
+ // Compare the two deterministic stationary policies without iterating.
+ const live=6/(1-g),retry=g*live/(2-g);
+ return {rows,limit:{idle:Math.max(4,retry),live,move:retry>4?'Start':'Sell',retry}};
+}
+const mdpLesson={
+ id:'mdp',group:'Decisions',short:'MDPs & value iteration',title:'When is it worth starting the press?',instrument:'One more step of planning',formula:'Reward now + γ × future value',
+ intro:'Your printing press is idle. Sell it for 4 credits and finish, or spend one turn trying to start it. Start pays zero. Half the time the press goes live. Otherwise it stays idle and you can choose again. Once live, your only action is Print: earn 6 each turn and stay live.',
+ pred:['You have exactly one turn left and the press is idle. Which action earns more?',['Sell','Start','They tie'],0,'Sell pays 4 now. Even a successful Start earns nothing until you spend another turn printing.'],
+ base:'Expectimax averaged over a draw. Now the draw can bring you back to the same decision. Instead of copying the whole tree, keep one number per state: the best expected return from there.',
+ experiment:'Each row adds one available turn, not one observed outcome. The policy tells you what to do first. With γ = 0.8, a credit next turn counts as 0.8 today. The odds of starting are still one half.',
+ task:'At γ = 0.8 and two turns, compare Start with Sell. Add a third turn. Why does the choice change even though the press is no easier to start?</p><p>Keep three turns and lower γ to 0.5. Then try 0.55. Compare the first move with the ∞ row. Raise the horizon to 20. Why can the ∞ row favor Start before the three-turn row does?',
+ heading:'A chance tree folded into states',
+ derivation:`<p>In a Markov decision process (MDP), the current state s and action a determine the distribution of the next state s′ and reward. Earlier history adds no predictive information. If failed starts wore down the motor, Idle alone would not suffice.</p>
+ <div class="eq">State · action → next state (probability, reward)<br>Idle · Sell → Done (1, +4)<br>Idle · Start → Idle (½, 0) or Live (½, 0)<br>Live · Print → Live (1, +6)</div>
+ <p>Transition probabilities T(s,a,s′) sum to one for each legal state-action pair. R(s,a,s′) pays on that transition. Done has no actions and value zero. Selling pays once.</p>
+ <h2>What counts after the deadline?</h2><p>For H turns, maximize the expectation of r₁ + γr₂ + … + γ<sup>H−1</sup>r<sub>H</sub>, counting zero after termination. γ = 1 is fine here. A policy can depend on turns left as well as state. For an infinite horizon there is no cutoff. With bounded rewards and 0 ≤ γ &lt; 1 the discounted sum converges. With γ = 1, printing forever would have unbounded return.</p>
+ <h2>One Bellman backup by hand</h2><p>Start with V₀ = 0. For each action, average its immediate reward plus the discounted best continuation. Choose before the draw, so maximize outside the sum.</p>
+ <div class="eq">Qₖ₊₁(s,a) = Σ<sub>s′</sub> T(s,a,s′) [R(s,a,s′) + γVₖ(s′)]<br>Vₖ₊₁(s) = max<sub>a</sub> Qₖ₊₁(s,a)<br>πₖ₊₁(s) = an action attaining that max</div>
+ <p>At γ = 0.8, row 1 gives (Idle, Live) = (4, 6). Row 2 gives (max(4, 0.4 × 10), 6 + 0.8 × 6) = (4, 10.8). Use only row 2 to build row 3:</p>
+ <div class="eq">Sell = 4 + 0.8 × 0 = 4<br>Start = ½(0 + 0.8 × 4)<br>+ ½(0 + 0.8 × 10.8)<br>= 1.6 + 4.32 = 5.92<br>Idle: max(4, 5.92) → Start<br>Live: 6 + 0.8 × 10.8 = 14.64</div>
+ <p>If Start fails, two turns remain: Sell wins the tie. Each synchronous sweep gives the exact optimum for one longer horizon (before rounding). For the infinite objective, these same sweeps are approximations. Averaging and maximizing cannot amplify the largest absolute continuation error, and γ shrinks it. Thus value iteration converges to the unique Bellman fixed point V*. Maximizing with V* gives an optimal stationary policy.</p>`,
+ trap:'A stable action is not a converged value. Print never changes, but its value keeps growing at γ = 0.8. We plan with known probabilities, not sampled experience or policy iteration.',
+ code:`from fractions import Fraction
+
+def solve(percent, turns):
+    g = Fraction(percent, 100)
+    idle = live = 0
+    for k in range(1, turns + 1):
+        start = g * (idle + live) / 2
+        idle, live = max(4, start), 6 + g * live
+        move = 'Start' if start > 4 else 'Sell'
+        yield k, move, float(idle), float(live)
+
+for row in solve(80, 4):
+    print(*row)`,
+ codeGuide:'Read each line as turns left, Idle action, Idle value and Live value. Fractions keep ties exact until printing. Change 80 to 55. How many turns do you need before Start wins?',
+ question:'A courier can stop for 4 or travel for −1 now. Travel leads equally often to states with previous values 6 and 10. At γ = 0.75, what is the new optimal value?',answer:'5',hint:'Discount the mean continuation, not the fare.',why:'Travel gives −1 + 0.75 × (6 + 10)/2 = 5. Stopping pays only 4.',transfer:'How can the same state need different actions on different days?',
+ sources:[['CS188 · Fall 2026 · 8 (MDPs I) · 4.1-4.2','https://inst.eecs.berkeley.edu/~cs188/fa26/assets/lectures/cs188-fa26-lec08.pdf'],B('mdp/markov-decision-processes','4.1.1 · Finite Horizons and Discounting'),B('mdp/markov-decision-processes','4.1.2 · Markovianess'),B('mdp/solve','4.2.1 · The Bellman Equation'),['CS188 · Fall 2026 · 9 (MDPs II) · 4.3-4.5','https://inst.eecs.berkeley.edu/~cs188/fa26/assets/lectures/cs188-fa26-lec09.pdf'],B('mdp/value-iteration','4.3 · Value Iteration'),B('mdp/value-iteration','4.3.1 · Policy Extraction')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='expectimax')+1,0,mdpLesson);
+extensions.mdp=['Think of a row as a fresh contract. You start in the same room with one extra turn available.',
+ 'γ (gamma) multiplies future credits once per turn. At 0.8, two turns of delay make 1 credit worth 0.8 × 0.8 = 0.64 today.',
+ '<h3>Check ∞ without sweeps</h3><p>Live pays 6 forever, so L = 6 + γL = 6/(1 − γ). The two stationary choices at Idle are Sell for 4 or retry until success. Retry has value X = γ(X + L)/2, hence X = γL/(2 − γ). Compare X with 4. At γ = 0.5 they tie. Both factors γ/(2 − γ) and L grow with γ, so Start wins above 0.5. This comparison works because a stationary optimum exists for this finite discounted model.</p>',
+ 'Why does the third sweep use 10.8 rather than 14.64 for a successful start?'];
+function mdpLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Idle press · 50% start</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${range('mdpG','Discount γ',0,95,5,80)+range('mdpK','Turns left',1,20,1,2)}</div>
+ <div class="line"><button id="mdpBack" class="quiet">−1 turn</button><button id="mdpNext">+1 turn</button></div>
+ <div id="graph" class="skyGrid"></div><div aria-live="polite"><div id="stats"></div><div id="trace"></div></div>`;
+ const gamma=$('#mdpG'),steps=$('#mdpK'),fmt=x=>x.toFixed(2);
+ for(const e of [gamma,steps])e.closest('label').htmlFor=e.id;
+ function update(){
+  const g=+gamma.value/100,k=+steps.value,{rows,limit}=mdpRows(+gamma.value,k),r=rows[k],old=rows[k-1];
+  gamma.previousElementSibling.value=g.toFixed(2);steps.previousElementSibling.value=k;
+  $('#mdpNext').disabled=k===20;$('#mdpBack').disabled=k===1;
+  const row=(i,v)=>`<tr ${i===k?'class="mdpCurrent"':''}><th scope="row">${i}</th><td>${fmt(v.idle)}</td><td>${v.move}</td><td>${fmt(v.live)}</td></tr>`;
+  $('#graph').innerHTML=`<table class="mdpTable" aria-label="Last sweeps and analytic infinite optimum"><thead><tr><th>k</th><th>Idle</th><th>Do first</th><th>Live</th></tr></thead><tbody>${rows.map((v,i)=>row(i,v)).slice(-4).join('')+row('∞',limit)}</tbody></table>Live → Print · Done = 0<br>∞ = analytic optimum · rounded to 0.01`;
+  $('#stats').innerHTML=`<strong>Idle → ${r.move}</strong><span>${r.start===4?'Tie · ':''}Value ${fmt(r.idle)}</span>`;
+  $('#trace').textContent=`Start ≈ ${g} × (${fmt(old.idle)} + ${fmt(old.live)}) / 2 ≈ ${fmt(r.start)}. Sell pays 4 and wins ties.`;
+ }
+ $('#mdpNext').onclick=()=>{steps.stepUp();update()};$('#mdpBack').onclick=()=>{steps.stepDown();update()};
+ $('#controls').oninput=update;$('#reset').onclick=()=>{mdpLab();$('#reset').focus()};update();
+}
+// A fixed observation log, not a simulator or a table of transition odds.
+function qTrace(alpha=.5){
+ const walk=['Gate','Walk',-1,'Grove'];
+ const log=[['Gate','Cash',4,'Done'],walk,['Grove','Pick',12,'Done'],walk,
+  ['Grove','Pack',6,'Done'],walk,['Grove','Pick',0,'Done'],walk];
+ const q={Gate:{Cash:0,Walk:0},Grove:{Pick:0,Pack:0}};
+ return log.map(([s,a,r,next])=>{
+  const old=q[s][a],choices=next==='Done'?[]:Object.values(q[next]);
+  const best=choices.length?Math.max(...choices):0,target=r+.75*best,error=target-old;
+  const greedy=old===Math.max(...Object.values(q[s]));
+  const value=q[s][a]=old+alpha*error;
+  return {s,a,r,next,old,choices,best,target,error,value,greedy,Gate:{...q.Gate},Grove:{...q.Grove}};
+ });
+}
+const qLesson={
+ id:'qLearning',group:'Decisions',short:'Model-free Q-learning',title:'Was the walk worth it?',instrument:'An orchard work log',formula:'Q ← Q + α [r + γ max Q(next) − Q]',
+ intro:'At the orchard gate you can Cash out for 4 credits or Walk to the grove for a cost of 1. There you can Pack boxes or Pick fruit. Either job ends the day. The harvest varies, and nobody gives you the odds.',
+ pred:['You first cash out. Your estimate for Cash rises above zero. Walk is still at zero. If you always choose the higher estimate, what will you learn about Walk?',['Its value is zero','Nothing new','Its value is −1'],1,'Zero was a starting guess. Cash ends the day, so you never see what happens on a walk.'],
+ base:'Value iteration used known odds to average over possible outcomes. Model-free Q-learning uses one observed outcome at a time. Q(s,a) estimates the expected discounted return from taking action a in state s and acting optimally afterward.',
+ experiment:'Start every estimate at zero. Each step replays one observation. Done ends a day. The next day starts at Gate with the table intact. The highlighted pair gets the only update. Changing the learning rate α replays the same log from scratch. The discount γ stays at 0.75.',
+ task:'At α = 0.5, stop at step 3. Pick just paid 12. Did Walk improve yet? Advance once. Which grove estimate enters the target even though the worker will Pack next?</p><p>Compare steps 6, 7 and 8. When does Cash retake the lead? Replay step 7 at α = 1. How much of the first harvest does Pick remember?',
+ heading:'From a single observation to one new estimate',
+ derivation:`<p>Read a record as (state s, action a, observed reward r, next state s′). The reward is what happened this time. The rest is a forecast from the table before the update.</p>
+ <div class="eq">Future = max over legal actions b of Q(s′, b)<br>Future = 0 if s′ is terminal<br>Target = r + γ × Future<br>Error = Target − Q(s,a)<br>Q(s,a) ← Q(s,a) + α × Error</div>
+ <p>γ discounts only the future. α chooses how far to move toward the target. The difference between the target and the old estimate is the temporal difference error.</p>
+ <h2>Why good news takes another walk</h2><p>At step 2, both grove estimates are zero. Walk moves halfway toward −1, reaching −0.5. Step 3 is (Grove, Pick, 12, Done). Keep all 12 in the target, but add nothing for tomorrow. Pick moves from 0 to 6. Walk stays at −0.5.</p>
+ <div class="eq">Step 4 · (Gate, Walk, −1, Grove)<br>Target = −1 + 0.75 × max(6, 0) = 3.5<br>Error = 3.5 − (−0.5) = 4<br>Walk ← −0.5 + 0.5 × 4 = 1.5</div>
+ <p>Exploitation takes a current best action. Exploration can try a lower estimate, like Pack at step 5. Q-learning is off-policy: the target at step 4 used the best estimate, Pick, even though the worker then tried Pack. The log fixes those choices for comparison.</p>
+ <h2>One empty basket</h2><p>By step 6, Walk leads Cash, 2.5 to 2. Step 7 pays zero for Pick, cutting its estimate from 6 to 3. Only step 8 revises Walk: the two grove estimates now tie at 3, so the target is 1.25 and Walk falls to 1.875. The ranking changed. We still do not know the true harvest average.</p>`,
+ trap:'A fixed replay is reproducible, not proof of convergence. With α = 1 a terminal estimate copies the latest reward. A smaller constant α softens the swings but keeps giving recent samples more weight.',
+ code:`def replay(alpha):
+    q = {'Gate': {'Cash': 0, 'Walk': 0},
+         'Grove': {'Pick': 0, 'Pack': 0}}
+    walk = ('Gate', 'Walk', -1, 'Grove')
+    log = [('Gate', 'Cash', 4, None), walk,
+           ('Grove', 'Pick', 12, None), walk,
+           ('Grove', 'Pack', 6, None), walk,
+           ('Grove', 'Pick', 0, None), walk]
+    for s, a, r, nxt in log:
+        future = 0 if nxt is None else max(q[nxt].values())
+        target = r + 0.75 * future
+        q[s][a] += alpha * (target - q[s][a])
+        yield a, target, q[s][a]
+
+for row in replay(0.5):
+    print(*row)`,
+ codeGuide:'Each line prints the action, its target and the new estimate. None marks the end of a day. Change 0.5 to 1 and predict the last two lines before running.',
+ question:'A robot estimates Q(Dock, Leave) = 2. Leaving costs 1 and reaches a hall with action estimates 4 and 10. It will explore the action worth 4. With α = 0.5 and γ = 0.5, what is the new Leave estimate?',answer:'3',hint:'Use the better hall estimate, not the next recorded choice.',why:'The target is −1 + 0.5 × 10 = 4. Move halfway from 2 to 4, reaching 3.',transfer:'Why can an exploratory action teach a greedy policy?',
+ sources:[B('rl/mfl','5.3.2 · Temporal Difference Learning'),B('rl/mfl','5.3.3 · Q-Learning'),B('rl/eae','5.4 · Exploration and Exploitation')]
+};
+lessons.splice(lessons.findIndex(l=>l.id==='mdp')+1,0,qLesson);
+extensions.qLearning=['Imagine four price tags written in pencil. Each observation lets you change just the tag for the job you actually chose.',
+ 'α = 0.5 means split the distance between your estimate and the target. γ = 0.75 means four credits one step later count as three now.',
+ '<h3>What if the worker flips a coin?</h3><p>An ε-greedy worker chooses uniformly at random with probability ε and otherwise exploits. With ε = 0.2 and one clear winner among two jobs, the lower estimate gets 0.2 × ½ = 0.1 of the choices. The random branch can pick the winner too. This changes which observations arrive, not the max in the update.</p>',
+ 'Which observation first tells you about Pick, and which one first carries that news back to Gate?'];
+function qLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Orchard · γ = 0.75</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls">${range('qStep','Observation',1,8,1,1)+range('qRate','Learning rate α',25,100,25,50)}</div>
+ <div class="line"><button class="quiet" id="qBack">Back</button><button id="qNext">Next sample</button></div>
+ <div aria-live="polite"><div id="stats"></div><div class="skyGrid" id="graph"></div><div id="trace"></div></div>`;
+ const step=$('#qStep'),rate=$('#qRate');
+ for(const e of [step,rate])e.closest('label').htmlFor=e.id;
+ function draw(){
+  const i=+step.value,alpha=+rate.value/100,t=qTrace(alpha)[i-1];
+  step.previousElementSibling.value=i+' / 8';rate.previousElementSibling.value=alpha;
+  $('#qBack').disabled=i===1;$('#qNext').disabled=i===8;
+  $('#stats').innerHTML=`<strong>${t.s} · ${t.a}</strong><span>Reward ${t.r} → ${t.next}</span>`;
+  const rows=['Gate','Grove'].map(s=>Object.entries(t[s]).map(([a,v])=>`<tr class="${a===t.a?'mdpCurrent':''}"><th scope="row">${s} · ${a}</th><td>${a===t.a?t.old:v}</td><td>${v}</td></tr>`).join('')).join('');
+  $('#graph').innerHTML=`<table class="mdpTable"><thead><tr><th>State · action</th><th>Before</th><th>After</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const future=t.choices.length?`max(${t.choices.join(', ')}) = ${t.best}`:'0 (terminal)';
+  $('#trace').innerHTML=`${t.greedy?'Greedy choice or tie':'Exploration · below best'}<br>Future = ${future}<br>Target = ${t.r} + 0.75 × ${t.best} = ${t.target}<br>Error = ${t.target} − (${t.old}) = ${t.error}<br><b>${t.a} ← ${t.old} + ${alpha} × (${t.error}) = ${t.value}</b>`;
+ }
+ $('#qNext').onclick=()=>{step.stepUp();draw()};$('#qBack').onclick=()=>{step.stepDown();draw()};
+ $('#controls').oninput=draw;$('#reset').onclick=()=>{step.value=1;rate.value=50;draw()};draw();
 }
 
 const $=s=>document.querySelector(s),fmt=n=>typeof n==='number'?String(+n.toFixed(5)).replace('-','−'):n;
@@ -2225,6 +2604,10 @@ const examples={
   "frontier": "('SAG', [1, 8])\n('SBCG', [2, 2, 2])",
   "estimate": "0 {'B': 2, 'G': 7}\n1 {'B': 6, 'G': 7}\n3 {'B': 14, 'G': 7}",
   "csp": "({'A': 3, 'B': 1, 'C': 2}, 4)\n({'A': 3, 'B': 1, 'C': 2}, 1)\n(None, 2)",
+  "minimax": "5 15 Root A A1 A1L A1R A2 A2L A2R B B1 B1L B1R B2 B2L B2R\n5 11 Root A A1 A1L A1R A2 A2L B B1 B1L B1R\n5 15 Root A A2 A2L A2R A1 A1L A1R B B2 B2L B2R B1 B1L B1R",
+  "expectimax": "5 int Archive 9 5\n5 isqrt Archive 3 7/5\n10 int Archive 9 9\n10 isqrt Archive 3 9/5\n20 int Field 17 17\n20 isqrt Archive 3 13/5\n25 int Field 21 21\n25 isqrt Archive 3 3\n26 int Field 109/5 109/5\n26 isqrt Field 77/25 77/25\nRival Archive 9 1",
+  "mdp": "1 Sell 4.0 6.0\n2 Sell 4.0 10.8\n3 Start 5.92 14.64\n4 Start 8.224 17.712",
+  "qLearning": "Cash 4.0 2.0\nWalk -1.0 -0.5\nPick 12.0 6.0\nWalk 3.5 1.5\nPack 6.0 3.0\nWalk 3.5 2.5\nPick 0.0 3.0\nWalk 1.25 1.875",
   "ridge": "1 4\n2 1\n6 1",
   "training": "3.0",
   "dispatch": "[0, 0, 0, 0, 0, 0]\n[0, 0, 1, 2, 0, 0]"
@@ -2332,6 +2715,18 @@ const challenges={
  csp:[
   ['Radio 1 is fixed on channel 4. Radios 5 and 7 each allow channels 2, 3, 4. Only pairs 1–7 and 7–5 must differ. After propagation, which radio number does MRV branch on?',7,'Skip the fixed radio. Compare domain sizes after filtering.','Radio 7 loses channel 4. Its two remaining channels still support every option at 5. MRV picks 7, not a channel.'],
   ['Five lamps form a ring. Each is amber or white and neighbors must differ. Remove one link, leaving a path through all five lamps. How many complete colorings are now possible?',2,'Choose the color at one end, then follow the path.','Each of two starting colors forces all four successors. The ends match, so restoring the missing link would eliminate both colorings.']],
+ minimax:[
+  ['A rival chooses which of two kiosks opens. You then take the better voucher there. The first offers 12 or 3 credits, the second 8 or 7. If the rival minimizes your credits, how many can you guarantee?',8,'Who moves first? Take your best voucher at each kiosk before comparing kiosks.','You can take 12 or 8 depending on the kiosk. The rival chooses the smaller of those maxima, 8.'],
+  ['MAX chooses among three MIN rows: (6, 10, 7), (8, 6, 12), (3, 15, 13). Search left to right with alpha-beta, cutting on equality too. How many terminal prizes are actually read?',6,'Read the first row completely. In later rows stop as soon as a prize cannot beat the best completed row.','Read 3 to establish 6. Read 8 then 6 and cut on equality. Read 3 and cut again. That is 3 + 2 + 1 leaves, excluding internal nodes.']],
+ expectimax:[
+  ['A workshop values x finished pieces as √x. One process always makes 16. Another makes 1 with probability 60% or 49 with probability 40%. How many more expected utility points does the reliable process give?',0.6,'Score each quantity first. Subtract the uncertain score from the certain score.','The reliable process scores 4. The other averages 0.6 × 1 + 0.4 × 7 = 3.4 utility points. The difference is 0.6.'],
+  ['MAX already has 10 and keeps it on ties. A chance branch pays 4 with probability 75%. Its unread outcome has probability 25%. What is the largest upper bound on that unread payoff that would still justify skipping it? Use linear utility.',28,'The best possible weighted total must not exceed 10.','The known contribution is 3. The remaining quarter can contribute at most 7, so the ceiling is 7 ÷ 0.25 = 28. A higher bound cannot rule out a better branch.']],
+ mdp:[
+  ['Two turns remain. A lab can take 6 credits now and finish, or pay 2 now to calibrate. Calibration guarantees 18 credits next turn and then ends. At γ = 0.5, what is the optimal return today?',7,'The cost is immediate. Only the later receipt is discounted.','Calibration gives −2 + 0.5 × 18 = 7, beating 6. With just one turn the receipt falls outside the deadline.'],
+  ['A sensor earns 3 on every transition back to the same state, starting now. It runs forever with γ = 0.75. What is its infinite discounted value?',12,'After one reading the same stream starts again one step later.','V = 3 + 0.75V, so 0.25V = 3 and V = 12. A finite sum would omit a positive tail.']],
+ qLearning:[
+  ['A delivery estimate is 8. The final drop incurs a penalty of 4 (reward −4), ending the episode. Tomorrow’s starting state has value 20. With α = 0.25 and γ = 0.9, what is the updated estimate?',5,'Does the next episode count as a continuation?','The terminal target is −4. Ignore tomorrow. Move a quarter of the way from 8 to −4: 8 − 3 = 5.'],
+  ['A vendor starts with Q(Stall, Sell) = 2. Two separate sales end their episodes with noisy rewards 18 then 2. With constant α = 0.5, what is the estimate after both sales?',6,'Use the first update as the starting point for the second.','Halfway from 2 to 18 is 10. Halfway from 10 to 2 is 6. The last reward has more weight than the first.']],
  ridge:[
   ['On a line with losses 9, 3, 11, 6, 1, start at loss 3. What smallest single-step uphill allowance lets you reach loss 1 by neighbor moves?',8,'Find the unavoidable upward difference.','The only route crosses 3 to 11, an increase of 8.'],
   ['On a line with losses 8, 5, 7, 2, 0, start at the left end. How much excess loss remains after strict downhill neighbor search stops, compared with the global best?',5,'Locate the first valley, then compare heights.','Search stops at 5. The global minimum is 0.']],
@@ -2777,6 +3172,10 @@ function mountLab(l,i,d){
  if(i<4)track(l,d===0&&i===0);
  else if(l.id==='states')statesLab();
  else if(l.id==='csp')cspLab();
+ else if(l.id==='minimax')minimaxLab();
+ else if(l.id==='expectimax')expectimaxLab();
+ else if(l.id==='mdp')mdpLab();
+ else if(l.id==='qLearning')qLab();
  else if(l.id==='partials')partialLab();
   else if(l.id==='reverse'||l.id==='neuron')neuralLab(l);
  else if(l.id==='xor')xorLab(l);
