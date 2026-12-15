@@ -106,6 +106,17 @@ main{flex:1;min-width:0;padding:0 clamp(26px,4.25vw,86px) 52px}.sheet{max-width:
 #atom{display:block;margin-top:6px}#atom+#stats{font:600 14px/1.6 var(--mono);color:var(--ink)}
 #atom~#trace b{display:inline-block;color:var(--ink);margin-top:6px}
 #routes{max-height:85dvh;overflow:auto}#routes summary{padding:12px 0;cursor:pointer}#routes [data-stop]{display:block;width:100%;text-align:left;min-height:44px;color:var(--teal);padding:8px 0}#chooseRoute{display:block;min-height:42px}
+#tryWarm,#beforeCourse,#warmup [data-prereq]:not(.go){color:var(--teal);min-height:44px}
+#beforeCourse{margin-bottom:16px;background:var(--tint);font-size:14px}
+#warmup{max-height:88dvh;overflow:auto;line-height:1.45;overscroll-behavior:contain}
+#warmup section{border-block:1px solid var(--line);padding:16px 0}
+#warmup h3{margin:0;color:var(--teal)}#warmup h4{margin-bottom:0}
+#warmup button,#warmup a{min-height:44px;max-width:100%}
+#warmup .actions{flex-wrap:wrap}#warmup .actions button{flex:auto}
+#warmup [aria-pressed=true]{opacity:1}#warmup .warmReply{margin-top:12px}
+#warmup [data-skip]{border:none;padding-left:0;color:var(--muted)}
+#warmup [data-retry]{margin-bottom:6px}#warmup [data-prereq]{text-align:left}
+@media(max-width:480px){#warmup{padding:16px}#warmup pre{padding:10px;font-size:12px}}
 </style></head><body>
 <header><div class="brand"><button id="menu" aria-label="Lesson index" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 22 22" width="21" height="21"><rect x="2" y="3" width="18" height="16" rx="3"/><path d="M8 3v16"/></svg></button><svg aria-hidden="true" width="31" height="31" viewBox="0 0 36 36"><g fill="none" stroke="var(--teal)" stroke-width="3.4" stroke-linecap="round" transform="rotate(33 18 18)"><path d="M6 15v10M12 8v21M18 4v28M24 7v21M30 11v10"/></g></svg>Intelligence Lab</div><span id="crumb"></span><div class="tools"><button id="notes" aria-label="Notebook"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M12 8h4m-4 4h3"/></svg><span>Notebook</span></button><button id="theme" aria-label="Switch appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button></div></header>
 <div id="warning" role="status"></div><div id="page"><nav id="nav" aria-label="Lesson index"></nav><main><div class="sheet"><div id="depth" role="group" aria-label="Depth in this lesson"></div><div id="spread"><article id="lead"></article><aside id="lab" aria-label="Experiment"></aside><article id="read"></article></div><footer></footer></div></main></div>
@@ -2990,6 +3001,120 @@ function particleLab(){
  }
  $('#controls').oninput=draw;$('#reset').onclick=()=>{for(const e of $('#controls').querySelectorAll('select'))e.selectedIndex=0;clock.value=1;draw()};draw();
 }
+// Exact integer numerators for short clips. Denominator at t (1-based): 8 × 16^(t−1).
+function vtDecode(clip,stay=3,sense=3){
+ const states=[0,1],pick=v=>Number(v[1]>v[0]),move=(i,j)=>i===j?stay:4-stay;
+ const emit=Array.from(clip,y=>states.map(j=>j===Number(y)?sense:4-sense));
+ const scores=[emit[0]],back=[[null,null]],sum=[emit[0]],n=clip.length;
+ for(let t=1;t<n;t++){
+  const from=states.map(j=>states.map(i=>scores[t-1][i]*move(i,j)));
+  back.push(from.map(pick));
+  scores.push(states.map(j=>emit[t][j]*from[j][back[t][j]]));
+  sum.push(states.map(j=>emit[t][j]*(sum[t-1][0]*move(0,j)+sum[t-1][1]*move(1,j))));
+ }
+ const z=sum[n-1][0]+sum[n-1][1];
+ if(!z)return null;
+ let j=pick(scores[n-1]),path='',future=[1,1],modes='';
+ const on=[];
+ for(let t=n-1;t>=0;t--){
+  path=j+path;
+  on[t]=sum[t][1]*future[1];modes=Number(2*on[t]>z)+modes;
+  if(t){
+   j=back[t][j];
+   future=states.map(i=>move(i,0)*emit[t][0]*future[0]+move(i,1)*emit[t][1]*future[1]);
+  }
+ }
+ let local=emit[0][+modes[0]];
+ for(let t=1;t<n;t++)local*=move(+modes[t-1],+modes[t])*emit[t][+modes[t]];
+ return {scores,back,z,on,modes,path,local,best:Math.max(...scores[n-1])};
+}
+lessons.splice(lessons.findIndex(l=>l.id==='filtering')+1,0,{
+ id:'viterbi',group:'Decisions',short:'Viterbi decoding',title:'Did the fan really switch twice?',instrument:'Reconstruct three minutes',formula:'Best prefix × move × sound',
+ intro:'The recording goes quiet, loud, quiet. You can earn one point per correct minute, or a single prize for getting the entire fan history right. Would you turn in the same answer for both bets?',
+ pred:['Several histories put the fan on at minute two. What should count toward the chance it was on then?',['Only the strongest of those histories','All of them, weighted by probability','Only histories ending on'],1,'The event “on at two” includes every history passing through on there. A whole-history bet pays for just one of them.'],
+ base:'Filtering estimates the current state from sounds so far. Now replay the complete recording. A smoothed posterior marginal asks about one minute using all the sounds, even later ones. Pick its more likely state (the mode) to maximize expected points for that minute. Viterbi instead chooses the single most probable complete path. Both get exactly the same evidence.',
+ experiment:'0 = off or quiet, 1 = on or loud. Start equally likely off or on at minute one. Each minute the sound matches the state with the sensor accuracy. Between minutes the fan stays put with the chosen probability. Table cells show best score ← previous state. Bold cells trace the winning path. Ties choose 0.',
+ task:'Read down the last column. Which minute favors on? Compare the two tickets. Raise stay to 4/4, then choose a perfect sensor. Why is there no winner? Reset, then try 101 and trace the arrows from the bottom up.',
+ heading:'Two bets on the same recording',
+ derivation:`<h2>1 · Count the ways through a minute</h2><p>At reset, staying and matching each have probability 3/4. Switching and mismatching each cost a factor of 1/4. The first state already has prior 1/2; there is no move before its sound. For 010, history 000 needs two stays and one misleading sound.</p>
+ <div class="eq">P(000, sounds) = ½ × ¾ × ¾ × ¼ × ¾ × ¾<br>= 81 / 2048</div>
+ <p>All eight histories have the same denominator. In order 000, 001, 010, 011, 100, 101, 110, 111 their numerators are 81, 9, 27, 27, 9, 1, 27, 27. They sum to 208. Dividing by 208 instead of 2048 conditions on this recording.</p>
+ <div class="eq">P(on at 2 | 010) = (27 + 27 + 27 + 27) / 208<br>= 108 / 208 ≈ 51.9%</div>
+ <p>Each outer minute has only 64/208 on. So the marginal modes spell 010. That exact history gets 27/208, versus 81/208 for 000. Four modest paths win a vote together, but none beats 000 alone. The best path need not have a majority.</p>
+ <h2>2 · Keep two contenders</h2><p>Let Vₜ(j) be the largest joint probability of a prefix and its sounds ending in j. Start V₁(j) = ½ × P(first sound | j). Write a and b for the previous scores ending off and on, and e₀ and e₁ for the current sound likelihoods. At reset:</p>
+ <div class="eq">Vₜ(0) = e₀ × max(¾a, ¼b)<br>Vₜ(1) = e₁ × max(¼a, ¾b)<br>Bₜ(j) = index of the winning input</div>
+ <p>Each maximum compares coming from 0 with coming from 1. Save that predecessor as a backpointer B, not its score. Why discard the other prefix? Once both end in j, every possible continuation multiplies both by the same nonnegative factor. A losing prefix cannot overtake the winner.</p>
+ <h2>3 · Walk backward</h2><p>Drop common denominators 8, 128, 2048 by row. Start at (3, 1). For the loud sound, off scores 1 × max(9, 1) = 9; on scores 3 × max(3, 3) = 9. Keep predecessor 0 on ties. Quiet gives (81, 27). Pick the larger final score, then follow its pointers.</p>
+ <div class="eq">x₃ = 0 → x₂ = B₃(0) = 0 → x₁ = B₂(0) = 0</div>
+ <p>For T minutes and K states, checking K inputs per cell takes O(TK²) time and O(TK) pointer space. If the total evidence probability is zero, conditioning is undefined. A tie rule cannot rescue an impossible recording.</p>`,
+ trap:'Do not normalize the two best scores to get a marginal. That drops the other paths. Sum over alternatives for a marginal; maximize over them for a path.',
+ code:`def decode(clip, stay=3, sense=3):
+    # Work in quarters. Common factors cancel within a row.
+    states = range(2)
+    def move(i, j):
+        return stay if i == j else 4 - stay
+    def winner(pair):
+        return int(pair[1] > pair[0])
+    e = [[sense if int(y) == j else 4-sense for j in states]
+         for y in clip]
+    scores, back, mass = [e[0]], [[None, None]], [e[0]]
+    for sound in e[1:]:
+        row, pointers, totals = [], [], []
+        for j in states:
+            options = [scores[-1][i]*move(i,j) for i in states]
+            i = winner(options)
+            pointers.append(i)
+            row.append(sound[j]*options[i])
+            totals.append(sound[j]*sum(mass[-1][k]*move(k,j) for k in states))
+        scores.append(row)
+        back.append(pointers)
+        mass.append(totals)
+    z = sum(mass[-1])
+    if not z:
+        return None
+    path = [winner(scores[-1])]
+    for pointers in back[:0:-1]:
+        path.append(pointers[path[-1]])
+    future = [1, 1]
+    on = [0]*len(clip)
+    for t in reversed(range(len(clip))):
+        on[t] = mass[t][1]*future[1]
+        future = [sum(move(i,j)*e[t][j]*future[j] for j in states)
+                  for i in states]
+    modes = ''.join(str(int(2*x > z)) for x in on)
+    return scores, back, z, on, modes, ''.join(map(str, reversed(path)))
+
+scores, back, z, on, modes, path = decode('010')
+for t, pair in enumerate(scores):
+    print(t+1, pair, back[t], str(on[t]) + '/' + str(z))
+print('minute votes:', modes, 'best path:', path)`,
+ codeGuide:'Run python3 fan_path.py. Read minute, scores, pointers and the posterior fraction for on. Change 010 to 101. Try print(decode("010", 4, 4)) separately: None means impossible evidence. The integer scale is for short clips; long recordings often use log scores to turn products into sums.',
+ question:'A tracker has best joint prefix scores 0.24 for left and 0.16 for right. To reach right, move probabilities are 0.25 from left and 0.75 from right. The new flash has likelihood 0.5 there. What is the new best joint score ending right?',answer:'0.06',hint:'Compare both arrivals before applying the flash likelihood.',why:'The arrivals weigh 0.06 and 0.12. Point back to right and multiply 0.12 by 0.5 to get 0.06.',transfer:'Which scoring rule rewards adding up every path that visits a state?',
+ sources:[['UC Berkeley CS188 · §8.3 · Viterbi recurrence and traceback','https://inst.eecs.berkeley.edu/~cs188/textbook/hmms/viterbi.html']]
+});
+extensions.viterbi=['Write each possible history on a card. To score one minute, sort the cards by that digit. To score the whole history, keep each card separate.',
+ 'For 010, the filter after 01 gives on weight (9 + 9)/(9 + 1 + 9 + 9) = 18/28. Hearing the last quiet minute lowers that earlier estimate to 108/208.',
+ '<h3>How to sum without listing paths</h3><p>Replace max with addition in both recurrences. This forward mass includes the current sound. Now work backward with future weights starting at (1, 1): from each state sum move × next sound likelihood × next future weight over both destinations. Multiply forward mass by future weight at the same state and time. You have counted every compatible past paired with every compatible future, with no sound counted twice. Divide by the total across states to get a smoothed marginal.</p>',
+ 'Why can you discard a weaker prefix for the path bet but not for the minute bet?'];
+function viterbiLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Fan recording</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls"><label>Stay probability<output for="vtStay"></output><input type="range" id="vtStay" min="2" max="4" value="3"></label>
+ <label>Sounds<select id="vtClip"><option>010</option><option>101</option><option>011</option><option>000</option><option>01</option></select></label>
+ <label>Sensor accuracy<select id="vtSense"><option value="3">3/4</option><option value="4">4/4 · perfect</option><option value="2">2/4 · blind</option></select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const stay=$('#vtStay'),clip=$('#vtClip'),sense=$('#vtSense');
+ function draw(){
+  stay.previousElementSibling.value=stay.value+'/4';
+  const r=vtDecode(clip.value,+stay.value,+sense.value);
+  if(!r){$('#stats').innerHTML='<strong>Impossible recording</strong>';$('#graph').innerHTML='';$('#trace').textContent='Evidence probability is zero. A fixed fan cannot produce changing sounds with a perfect sensor. Neither bet has a posterior.';return}
+  const cell=(t,j,v)=>{const str=v+(t&&v?' ← '+r.back[t][j]:'');return +r.path[t]===j?`<b>${str}</b>`:str};
+  $('#stats').innerHTML=`<strong>Best path ${r.path} · ${r.best}/${r.z}</strong><span>Minute modes ${r.modes} · as a path ${r.local}/${r.z}</span>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><caption>Best scores and smoothed chance of on</caption><thead><tr><th>Min</th><th>Off</th><th>On</th><th>P(on)</th></tr></thead><tbody>${r.scores.map(([a,b],t)=>`<tr><td>${t+1}</td><td>${cell(t,0,a)}</td><td>${cell(t,1,b)}</td><td>${(100*r.on[t]/r.z).toFixed(1)}%</td></tr>`).join('')}</tbody></table>`;
+  $('#trace').innerHTML=`<b>Last to first: ${[...r.path].reverse().join(' → ')}</b><br>Score denominators: ${r.scores.map((_,t)=>8*16**t).join(', ')}.<br>On, using all sounds: ${r.on.map(v=>v+'/'+r.z).join(', ')}.`;
+ }
+ stay.oninput=clip.oninput=sense.oninput=draw;$('#reset').onclick=()=>{stay.value=3;clip.selectedIndex=sense.selectedIndex=0;draw()};draw();
+}
+
 // Five groups of 100 equally likely nights. Keep comparisons exact, even at indifference.
 function frostPlan(accuracy,cents){
  if(!Number.isInteger(accuracy)||accuracy<50||accuracy>100||!Number.isInteger(cents)||cents<0)throw RangeError('Use a whole percent and nonnegative cents');
@@ -3187,6 +3312,314 @@ function logicLab(){
   $('#trace').innerHTML=`<b>${x.bits}</b> · ${reason?'Excluded. Failed: '+reason:'All premises pass. '+query.value+' is '+x.q+'.'}<br>${!t.models.length?'No possible world. Both Q and ¬Q follow vacuously. Repair the facts or rules before acting.':`KB ∧ ¬Q: ${witness?'witness '+witness.bits:'no model'} · KB ∧ Q: ${support?'witness '+support.bits:'no model'}`}`;
  }
  $('#controls').oninput=draw;$('#reset').onclick=()=>{for(const el of [rule,facts,query])el.selectedIndex=0;row.value=3;draw()};draw();
+}
+
+// Frozen training manifest: tag colour, then presence (+) or absence (-) of a stamp.
+const nbTrain={Express:['R+','R+','R-','B+'],Local:['R-','B+','B-','B-','G+','G-']};
+function nbNormalize(scores){
+ const peak=Math.max(...scores),weights=scores.map(s=>Math.exp(s-peak));
+ return weights.map(w=>w/(weights[0]+weights[1]));
+}
+function nbClassify(tag,stamp,k,copy){
+ const rows=Object.entries(nbTrain).map(([name,data])=>{
+  const n=data.length,hits=[tag,stamp].map((v,i)=>data.filter(r=>r[i]===v).length);
+  const factors=[[n,10],[hits[0]+k,n+3*k],[hits[1]+k,n+2*k]];
+  if(copy)factors.push(factors[1]);
+  const score=factors.reduce((s,[a,b])=>s+Math.log(a/b),0);
+  return {name,factors,score};
+ });
+ return {rows,p:nbNormalize(rows.map(r=>r.score))};
+}
+// Independent integer oracle: hand-tallied marginals, direct products, cross multiplication.
+function nbExact(tag,stamp,k,copy){
+ const [a,b]={R:[3,1],B:[1,3],G:[0,2]}[tag],power=copy?2:1;
+ const e=4*(a+k)**power*((stamp==='+'?3:1)+k)*(6+3*k)**power*(6+2*k);
+ const l=6*(b+k)**power*((stamp==='+'?2:4)+k)*(4+3*k)**power*(4+2*k);
+ const gcd=(x,y)=>y?gcd(y,x%y):x,d=gcd(e,l);
+ return [e/d,(e+l)/d];
+}
+lessons.splice(lessons.findIndex(l=>l.id==='voi')+1,0,{
+ id:'naiveBayes',group:'Decisions',short:'Naive Bayes',title:'Does a second scan count twice?',instrument:'Sort a parcel',formula:'P(c | x) ∝ P(c) × ∏ P(xⱼ | c)',
+ intro:'A parcel lost its routing slip. The sorter sees a red tag and a stamp. A software update now sends the tag colour in two fields, both from the same scan. Should that make you more willing to put the parcel on the Express truck?',
+ pred:['What did the second field add?',['Independent confirmation','No new evidence','Another training parcel'],1,'Once you know the first field, you can fill in the second without looking at the parcel. Watch what a model that treats them as separate readings does.'],
+ base:'Classification means choosing a label for a new case. Here the label is the truck, and the features are tag colour and stamp presence. Learn from ten labelled parcels. Four went Express and six went Local. Before seeing the tag or stamp, the prior odds are 4 to 6. Now ask how often each truck carries this colour and how often it carries a stamped parcel. Each clue can move the odds.',
+ experiment:'Naive Bayes treats the clues as independent within each class. The table shows the fractions it multiplies. The last row converts those products into probabilities. A separate count calculation checks the result exactly.',
+ task:'Keep Red and Present. Switch from one tag field to two. Did the winning truck change? Compare the two Express percentages. Reset, pick Gold and slide k to zero. Which count rules out Express? Restore k = 1 and explain why it gets another chance.',
+ heading:'From counts to a routing decision',
+ derivation:`<h2>1 · Condition on the truck</h2><p>Bayes’ rule gives each truck a weight: its prior times the likelihood of the whole observation. Divide by the sum of both weights to get the posterior, the probability after observing the parcel.</p>
+ <div class="eq">P(red, stamp | c)<br>= P(red | c) P(stamp | red, c)<br>≈ P(red | c) P(stamp | c)</div>
+ <p>Only the last step is naive. Given the truck, we assume that knowing the colour tells us nothing more about the stamp. The clues can still be associated across the whole depot. The shortcut lets us count each column separately instead of estimating every combination.</p>
+ <h2>2 · Reserve mass for unseen values</h2><p>None of four Express parcels has a gold tag. A zero factor would veto Express regardless of the stamp. For a categorical feature with V possible values, add k pretend observations to <em>each</em> count in that class. The counts now sum to Nᶜ + kV.</p>
+ <div class="eq">P(value | c) = (hits + k) / (Nᶜ + kV)<br>Gold | Express: (0 + 1) / (4 + 3) = 1/7<br>Stamp | Express: (3 + 1) / (4 + 2) = 4/6</div>
+ <p>Add-one Laplace smoothing uses k = 1. Set k = 0 for raw frequencies. The stamp has only two values, not three. We leave the class priors empirical. Larger k pulls each feature toward uniform, not toward a particular truck.</p>
+ <h2>3 · Work the red, stamped case</h2><div class="eq">Express: 4/10 × 4/7 × 4/6 = 16/105<br>Local: 6/10 × 2/9 × 3/8 = 1/20<br>P(Express | red, stamp) = 64/85 ≈ 75.3%</div>
+ <p>For many fields, multiplying small fractions can round both weights to zero. Add natural logs instead. The largest log score still wins because log preserves order.</p>
+ <div class="eq">sᶜ = ln P(c) + Σⱼ ln P(xⱼ | c)<br>m = max sᶜ &nbsp; · &nbsp; wᶜ = exp(sᶜ − m)<br>pᶜ = wᶜ / Σ w</div>
+ <p>Subtracting m divides all weights by the same number. The largest becomes 1. A zero likelihood gives −∞ and weight 0. If all classes assign zero, there is no posterior to normalize. Here Local covers every value.</p>
+ <h2>4 · Count the scan once</h2><p>Given red, its copy is red with probability 1 on either truck. The correct extra odds multiplier is 1/1. The naive model instead multiplies Express odds by (4/7)/(2/9) again. Its probability jumps to 384/433 ≈ 88.7%. Drop the redundant column.</p>
+ <p>Ranking asks which truck comes first. Calibration asks whether, among many new parcels assigned about 90% Express probability, about 90% really go Express. Group predictions on untouched labelled parcels and compare mean forecasts with observed fractions. One unchanged winner cannot validate the percentage.</p>`,
+ trap:'The exact fraction checks the arithmetic under the chosen model, not the independence assumption. Copying a field can also push against the original winner. Smoothing repairs sparse counts, not duplicate evidence.',
+ code:`from math import log, exp, inf
+
+trucks = [['R+', 'R+', 'R-', 'B+'],
+          ['R-', 'B+', 'B-', 'B-', 'G+', 'G-']]
+
+def classify(parcel, k=1, duplicate=False):
+    scores = []
+    for rows in trucks:
+        n = len(rows)
+        score = log(n / sum(map(len, trucks)))
+        fields = [0, 1] + ([0] if duplicate else [])
+        for j in fields:
+            hits = sum(r[j] == parcel[j] for r in rows)
+            values = (3, 2)[j]
+            p = (hits + k) / (n + values*k)
+            score += log(p) if p else -inf
+        scores.append(score)
+    peak = max(scores)
+    weights = [exp(s - peak) for s in scores]
+    return [w / sum(weights) for w in weights]
+
+for case in [('R+', 1, False), ('R+', 1, True),
+             ('G+', 0, False), ('G+', 1, False)]:
+    print(case, [round(p, 4) for p in classify(*case)])`,
+ codeGuide:'Save as sorter.py and run python3 sorter.py. Read Express then Local. R, B and G mean red, blue and gold. The sign marks stamp presence. Try B− (type B-). Why does duplicating blue push in the other direction?',
+ question:'A bird classifier has six labelled wrens. None has a white tail. With four possible tail colours and add-one smoothing, what percentage does it assign to white given wren?',answer:'10',hint:'Add one to each colour count before taking the fraction.',why:'One white count among 6 + 4 = 10 gives 10%. This is a likelihood, not the posterior probability of wren.',transfer:'How would you detect a duplicated clue if its column name changed?',
+ sources:[['UC Berkeley CS188 · §9.2 Naive Bayes · §9.2.2 class counts · §9.2.3 smoothing','https://inst.eecs.berkeley.edu/~cs188/textbook/ml/naive-bayes.html']]
+});
+extensions.naiveBayes=['Two printouts of one receipt still document one purchase. The sorter has to know which fields came from the same scan.',
+ 'Odds of 2 to 3 mean two parts out of five. Multiply odds by the likelihood ratio of the clue, then divide the first part by the new total.',
+ '<h3>Can you see the dependence?</h3><p>Among the six Local parcels, two have a stamp. The only red Local parcel has no stamp. The unsmoothed product model nevertheless gives red with a stamp a probability of (1/6)(2/6). Sparse data can make an accidental gap look like a rule. A copied tag is different: we know how it was made, so we know the dependence persists even with more data.</p>',
+ 'Why can the model pass its exact arithmetic check and still be overconfident?'];
+function naiveBayesLab(){
+ $('#lab').innerHTML=`<div class="line"><b>10 training parcels</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls"><label>Tag<select id="nbTag"><option value="R">Red</option><option value="B">Blue</option><option value="G">Gold</option></select></label>
+ <label>Stamp<select id="nbStamp"><option value="+">Present</option><option value="-">Absent</option></select></label>
+ <label>Tag fields<select id="nbCopy"><option value="0">One</option><option value="1">Two · same scan</option></select></label>
+ <label>Add k per value<output for="nbK"></output><input id="nbK" type="range" min="0" max="3" step="1" value="1"></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>
+ <details><summary>Inspect the training manifest</summary><p>R red · B blue · G gold<br>+ stamped · − unstamped</p>${Object.entries(nbTrain).map(([name,rows])=>`<p>${name}: ${rows.join(' · ')}</p>`).join('')}</details>`;
+ const tag=$('#nbTag'),stamp=$('#nbStamp'),dup=$('#nbCopy'),smooth=$('#nbK');
+ function draw(){
+  const args=[tag.value,stamp.value,+smooth.value],copy=dup.value==='1',pct=x=>(100*x).toFixed(1)+'%';
+  smooth.previousElementSibling.value=smooth.value;
+  const {rows,p}=nbClassify(...args,copy),[a,b]=nbExact(...args,copy);
+  const line=(label,values)=>`<tr><th scope="row">${label}</th>${values.map(v=>`<td>${v}</td>`).join('')}</tr>`;
+  $('#stats').innerHTML=`<strong>${2*a===b?'Tie':2*a>b?'Express':'Local'}</strong><span>Express · ${pct(p[0])}</span>`;
+  $('#graph').innerHTML=`<table class="mdpTable"><thead><tr><th>Factor</th><th>Express</th><th>Local</th></tr></thead><tbody>${['Prior','Tag','Stamp',...(copy?['Copy']:[])].map((label,i)=>line(label,rows.map(r=>r.factors[i].join('/')))).join('')}${line('Log score',rows.map(r=>r.score===-Infinity?'−∞':r.score.toFixed(3)))}${line('Posterior',p.map(pct))}</tbody></table>`;
+  $('#trace').textContent=`Exact Express: ${a}/${b}. ${copy?'One scan: '+pct(nbClassify(...args,false).p[0])+'. The extra factor repeats the same evidence.':'One factor per clue.'} ${a===0?'No gold Express tags. Try k = 1.':''}`;
+ }
+ for(const c of [tag,stamp,dup,smooth])c.oninput=draw;
+ $('#reset').onclick=()=>{tag.selectedIndex=stamp.selectedIndex=dup.selectedIndex=0;smooth.value=smooth.defaultValue;$('#lab details').open=false;draw()};draw();
+}
+// Fixed cycles. Each frame records the decision BEFORE correcting it.
+function pcTrace(mode,reverse){
+ const cases=[[0,0],[0,1],[1,0],[1,1]].map(([a,b])=>({
+  name:`${a}${b}`,x:mode==='lift'?[a,b,a*b]:[a,b],y:(mode==='and'?a*b:a!==b)?1:-1
+ }));
+ if(reverse)cases.reverse();
+ const frames=[];
+ let w=cases[0].x.map(()=>0),bias=0,total=0;
+ for(let pass=1;pass<=8;pass++){
+  let errors=0;
+  for(const row of cases){
+   const {x,y}=row,before=w,old=bias,score=w.reduce((s,v,i)=>s+v*x[i],bias),guess=score>=0?1:-1;
+   if(guess!==y){w=w.map((v,i)=>v+y*x[i]);bias+=y;errors++;total++}
+   frames.push({...row,pass,before,old,score,guess,w,bias,errors,total});
+  }
+  if(!errors)break;
+ }
+ return frames;
+}
+lessons.splice(lessons.findIndex(l=>l.id==='naiveBayes')+1,0,{
+ id:'perceptron',group:'Decisions',short:'Perceptron',title:'Can a mistake teach a switch?',instrument:'Replay the corrections',formula:'s = w · x + b',
+ intro:'Two switches control a lamp. The first customer wants it on only when both switches are up. The next wants it on when exactly one is up. You can show the controller all four settings as often as you like. Will the same learning rule work for both?',
+ pred:['The controller gives a setting a score of 3. What can you read from that number?',['A 3% chance of light','It predicts on','Three training mistakes'],1,'Only the side of zero decides the prediction. Double every weight and the bias: 3 becomes 6 without changing a single decision.'],
+ base:'Naive Bayes estimates how often clues occur in each class and uses them to calculate a posterior probability. A perceptron is discriminative: it learns a dividing line directly. Multiply each switch value by its weight, add the products and add a starting offset, the bias. A score of zero or more means on (+1); below zero means off (−1). This score is not a probability.',
+ experiment:'Start at zero. Each step predicts one row, then uses the true label to correct a mistake. A pass visits all four rows. The table shows scores for every setting before and after this one decision. A new order or task starts a fresh run.',
+ task:'On AND, step to 11. Which earlier row did that correction spoil? Jump to the end and note the weights and mistake count. Reverse the order and compare. Now run XOR both ways. Keep its labels but add the product feature. Can you finish a whole pass without changing a weight or the bias?',
+ heading:'A local repair and a global limit',
+ derivation:`<h2>1 · Which way should the line move?</h2><p>Write x for the feature vector and y for the true label, +1 or −1. A missed positive needs a higher score. Nudging each weight by its input adds a sum of squares to the score. For a missed negative, subtract instead. Multiplying by y handles both. Give the bias a constant input of 1 so the boundary can move away from the origin.</p>
+ <div class="eq">s = w · x + b<br>On a mistake only:<br>w ← w + y x &nbsp; · &nbsp; b ← b + y</div>
+ <p>On AND the first row is 00, labelled −1. We predict +1 at zero. Subtracting (0,0) cannot help, but b drops to −1. Now 01 and 10 are correct. At 11 the score is still −1, yet the target is +1. Add (1,1) and raise b to 0. The new score at 11 is 2. Even 00 now predicts on again.</p>
+ <h2>2 · Measure the repair</h2><p>The signed score m = y s is the functional margin. Positive means strictly on the right side, negative means wrong, and zero is a tie. Here a tied positive is correct and gets no update. A tied negative does get one.</p>
+ <div class="eq">m′ = y[(w + y x) · x + b + y]<br>= m + ‖x‖² + 1 &nbsp; since y² = 1</div>
+ <p>That gain is for this row alone. It may not erase a large deficit. For nonzero w, divide m by the length of w for signed distance to the boundary in feature space. Rescaling w and b together by a positive factor changes the raw margin but not that distance. Neither gives a calibrated chance of light.</p>
+ <h2>3 · Why order matters</h2><p>Each decision uses the previous correction. Starting with 11 instead of 00 gives a correct tie and no change. Forward AND makes 11 mistakes and finishes at (2,1), b = −3. Reverse makes 15 and finishes at (1,2), b = −3. Both accept 11 on a tie. The rule seeks a working separator, not a unique or widest one.</p>
+ <p>For a finite training set with a strict linear separator, cycling through all rows eventually gives a clean pass. AND has one: score a + c − 1.5 for switches a and c. A clean pass certifies these training labels only. Reaching the eight-pass display limit certifies nothing by itself.</p>
+ <h2>4 · Prove why XOR keeps moving</h2><p>With the original two features, add the scores along each diagonal of the switch square.</p>
+ <div class="eq">s(00) + s(11) = w₁ + w₂ + 2b<br>s(01) + s(10) = w₁ + w₂ + 2b</div>
+ <p>XOR needs the first sum strictly negative and the second nonnegative. Equal sums cannot do that. No order can yield a clean pass. In reverse order all four mistakes even return the parameters to zero every pass.</p>
+ <p>Append the product a×c. Only 11 gets a 1 in that column. Now a + c − 2ac − 0.5 gives −0.5, 0.5, 0.5, −0.5 in forward order. This is a linearly scored feature vector with a nonlinear feature. In Connect two neurons, hidden units build a related distinction. Here we supplied it by hand.</p>`,
+ trap:'Matching weights at two pass boundaries does not prove convergence. Count corrections inside the pass. And unlike the earlier two-neuron switch exercise, this lab awards a tie to on.',
+ code:`def train(mode, reverse=False):
+    rows = [(0, 0), (0, 1), (1, 0), (1, 1)]
+    if reverse:
+        rows.reverse()
+    w = [0] * (3 if mode == 'lift' else 2)
+    bias = total = 0
+    for epoch in range(1, 9):
+        errors = 0
+        for a, c in rows:
+            on = a*c if mode == 'and' else a != c
+            y = 1 if on else -1
+            x = [a, c] + ([a*c] if mode == 'lift' else [])
+            score = sum(v*t for v, t in zip(w, x)) + bias
+            guess = 1 if score >= 0 else -1
+            if guess != y:
+                w = [v+y*t for v, t in zip(w, x)]
+                bias += y
+                errors += 1
+                total += 1
+            yield epoch, x, y, score, guess, w, bias, errors, total
+        if errors == 0:
+            break
+
+for mode in ('and', 'xor', 'lift'):
+    for reverse in (False, True):
+        last = list(train(mode, reverse))[-1]
+        print(mode, 'reverse' if reverse else 'forward',
+              last[0], *last[5:], 'clean' if not last[7] else 'cap')`,
+ codeGuide:'Save as lamp.py and run python3 lamp.py. Read pass, weights, bias, mistakes this pass, total mistakes and stop reason. Append “for row in train(\'xor\', True): print(row)” without the outer quotes to see why returning to zero is deceptive. Try replacing the product by a copy of the first switch. Can that break the diagonal equality?',
+ question:'A sensor uses w = (1, −1), b = 0. Its input is (2, 1) with true label −1. After one decision, what is the new score on that same input?',answer:'-5',hint:'Calculate the old prediction first. If wrong, update both weights and the bias.',why:'The score 1 predicts +1. Subtract (2, 1) to get (−1, −2) and lower b to −1. The new score is −2 − 2 − 1 = −5.',transfer:'Which change would let a linear scorer distinguish both switches up from either one up without penalizing either single switch?',
+ sources:[['UC Berkeley CS188 · §9.3.1 Linear Classifiers · Decision Boundary (ties)','https://inst.eecs.berkeley.edu/~cs188/textbook/ml/perceptrons.html'],['UC Berkeley CS188 · §9.4 Binary Perceptron · The Algorithm, Updating weights, Bias','https://inst.eecs.berkeley.edu/~cs188/textbook/ml/binary.html']]
+});
+extensions.perceptron=['Imagine moving a ruler to rescue one dot. The ruler moves for every other dot too. Look for a correct row that crosses back.',
+ 'For x = (2, −1), the squared length is 2² + (−1)² = 5. A constant coordinate of 1 adds another 1. The signed score on a mistaken row rises by 6.',
+ '<h3>Why does a wider gap help?</h3><p>Include the constant feature in each vector. Suppose a unit separator has signed scores at least γ &gt; 0 and every vector has length at most R. Each mistake adds at least γ to the projection of our weights along that separator. Squared weight length grows by at most R²: the cross term is twice the old signed score, which is nonpositive on a mistake.</p><div class="eq">After M mistakes from zero:<br>Mγ ≤ ‖weights‖ ≤ R√M<br>so M ≤ (R/γ)²</div><p>A positive gap limits the total number of mistakes. The argument gives no finite limit when there is no such separator.</p>',
+ 'Why can reversing the order change the final weights but never fix the original XOR problem?'];
+function perceptronLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Two switches</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls"><label>Task<select id="pcMode"><option value="and">AND · both</option><option value="xor">XOR · one</option><option value="lift">XOR + a×c</option></select></label>
+ <label>Order<select id="pcOrder"><option value="0">Forward · 00 first</option><option value="1">Reverse · 11 first</option></select></label>
+ <label>Step<output for="pcTime"></output><input type="range" id="pcTime" min="1" value="1"></label>
+ <div class="actions"><button id="pcBack">Back</button><button id="pcNext">Step</button><button id="pcEnd">End</button></div></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const mode=$('#pcMode'),order=$('#pcOrder'),time=$('#pcTime'),back=$('#pcBack'),next=$('#pcNext'),end=$('#pcEnd');
+ let frames;
+ function draw(){
+  const n=+time.value,f=frames[n-1],last=n===frames.length,sign=v=>v>0?'+1':'−1',vec=w=>'('+w.join(', ')+')';
+  time.previousElementSibling.value=`${n} / ${frames.length}`;back.disabled=n===1;next.disabled=end.disabled=last;
+  $('#stats').innerHTML=`<strong>${last?(f.errors?'Pass limit':'Clean pass'):'Pass '+f.pass}</strong><span>Mistakes: ${f.total} · ${f.errors} this pass</span>`;
+  const score=(x,w,b)=>x.reduce((s,v,i)=>s+w[i]*v,b);
+  $('#graph').innerHTML=`<table class="mdpTable"><caption>Scores · zero predicts +1</caption><thead><tr><th>Input</th><th>True</th><th>Before</th><th>After</th></tr></thead><tbody>${frames.slice(0,4).map(r=>`<tr class="${r.name===f.name?'mdpCurrent':''}"><th scope="row">${r.x.join(' ')}</th><td>${sign(r.y)}</td><td>${score(r.x,f.before,f.old)}</td><td>${score(r.x,f.w,f.bias)}</td></tr>`).join('')}</tbody></table>`;
+  $('#trace').innerHTML=`<b>${f.name} · score ${f.score} → predict ${sign(f.guess)}</b><br>Target ${sign(f.y)} · ${f.guess===f.y?'correct, hold':(f.y>0?'add ':'subtract ')+vec(f.x)}<br>w: ${vec(f.before)} → ${vec(f.w)}<br>b: ${f.old} → ${f.bias}<br>Signed margin: ${f.y*f.score||0} → ${f.y*score(f.x,f.w,f.bias)||0}${last?`<br>Pass ${f.pass}: ${f.errors?'still making mistakes. Compare the diagonal sums.':'all four correct without a correction.'}`:''}`;
+ }
+ function start(){frames=pcTrace(mode.value,order.value==='1');time.max=frames.length;time.value=1;draw()}
+ mode.oninput=order.oninput=start;time.oninput=draw;
+ back.onclick=()=>{time.stepDown();draw()};next.onclick=()=>{time.stepUp();draw()};end.onclick=()=>{time.value=time.max;draw()};
+ $('#reset').onclick=()=>{mode.selectedIndex=order.selectedIndex=0;start()};start();
+}
+
+// A categorical stump. No evaluation rows enter this function.
+const dtTrain=['A dry AM 0','B dry AM 0','C dry PM 0','D wet AM 1','E wet AM 0','F wet PM 1','G wet PM 1','H wet PM 0'].map(s=>s.split(' '));
+const dtTest=['I wet AM 1','J wet PM 1','K dry AM 0','L dry PM 0'].map(s=>s.split(' '));
+function dtFit(rows,min){
+ function node(group){
+  const n=group.length,y=group.reduce((s,r)=>s+Number(r[3]),0);
+  const h=[y,n-y].reduce((s,k)=>k?s-k/n*Math.log2(k/n):s,0);
+  return {n,y,h,vote:+(2*y>n)};
+ }
+ const root=node(rows),splits=['ID','Road','Shift'].map((name,i)=>{
+  const groups=new Map();
+  for(const row of rows){const key=row[i];if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row)}
+  const leaves=Array.from(groups,([key,g])=>({key,...node(g)}));
+  const after=leaves.reduce((s,l)=>s+l.n/root.n*l.h,0);
+  return {name,i,leaves,after,gain:root.h-after,ok:leaves.every(l=>l.n>=min)};
+ });
+ let best={name:'Root',gain:0,leaves:[]};
+ for(const split of splits)if(split.ok&&split.gain>best.gain+1e-12)best=split;
+ return {root,splits,best};
+}
+function dtGuess({best,root},row){return (best.leaves.find(l=>l.key===row[best.i])||root).vote}
+lessons.splice(lessons.findIndex(l=>l.id==='perceptron')+1,0,{
+ id:'decisionTree',group:'Decisions',short:'Decision trees',title:'Which question should a courier ask?',instrument:'Grow a one-question tree',formula:'Gain = H(before) − H(after)',
+ intro:'Eight deliveries, three late. You can ask about the road, the shift or the tracking ID. Yesterday each ID told you exactly which parcel was late. How much will that help on the next van?',
+ pred:['Which question leaves zero uncertainty about the eight recorded outcomes?',['Was the road wet?','What was the unique ID?','Was it the morning shift?'],1,'Each ID isolates one example. Even a random unique code would do that. A fresh code has no matching branch.'],
+ base:'A perceptron adds weighted clues. A decision tree asks a question at the root, follows the branch for the observed answer and can ask a different question on each branch. A leaf stops and predicts. Here we stop after one question: a stump. Each leaf votes for its more frequent label, on time if tied.',
+ experiment:'Late = 1, on time = 0. The solver tries every question on the same eight training rows. A split is legal only if every leaf meets the minimum size. The highlighted winner has the largest positive information gain among legal splits. If none qualifies, predict at the root.',
+ task:'Inspect Road. Why does its wet branch count more than dry? Predict the winners for minimum sizes 1, 2, 4 and 5. Move the slider to check. Before revealing any outcomes, predict what each frozen tree will say about a new wet delivery. Reveal all four test rows together.',
+ heading:'From counts to a question',
+ derivation:`<h2>1 · How surprising is late?</h2><p>Draw one training row uniformly. Its label is late with frequency 3/8 and on time with frequency 5/8. Measure surprise in bits: halving a probability adds one bit, so an outcome with probability p costs −log₂ p. Entropy H is average surprise. Weight each cost by how often you pay it.</p>
+ <div class="eq">H = −Σ p log₂ p<br>H(root) = −⅜ log₂(⅜) − ⅝ log₂(⅝)<br>≈ 0.9544 bits</div>
+ <p>A balanced binary label costs one bit either way. In a pure leaf the only observed label has probability one, so its cost is zero. Skip absent labels: their contribution tends to zero. Count labels, not the number of distinct IDs.</p>
+ <h2>2 · Follow a random parcel, not a random branch</h2><p>Dry has zero late out of three. Wet has three late out of five, closer to a coin flip than the root. How can that split help? Three parcels now need no guessing at all. Five still have entropy H(3/5, 2/5) ≈ 0.9710.</p>
+ <div class="eq">H(after Road) = Σ (nᵥ / n) Hᵥ<br>= 3/8 × 0 + 5/8 × 0.9710 ≈ 0.6068<br>Gain ≈ 0.9544 − 0.6068 = 0.3476 bits</div>
+ <p>An equal average gives about 0.4855 bits left. That would sample wet half the time instead of five times in eight. Shift makes equal groups with late fractions 1/4 and 2/4. It leaves 0.9056 bits, so Road beats Shift. The comparison uses unrounded numbers.</p>
+ <h2>3 · What greedy training buys</h2><p>Greedy means choosing the largest immediate drop, without searching future questions. A deeper learner repeats the calculation inside each child using only its rows. Here the depth limit is one. With singleton leaves allowed, ID removes all 0.9544 bits. Eight perfect leaves are eight memorized answers. This high-cardinality feature has as many values as examples.</p>
+ <p>Require two rows per leaf and ID is illegal. Road wins, despite two training mistakes. At four, even dry is too small. Shift wins but both branches predict on time: positive gain need not improve classification accuracy. At five no question survives.</p>
+ <h2>4 · Send another van</h2><p>For a value never seen in training, use the root majority. Every new ID falls back to on time. Road still has a branch for wet. Compare both on I–L, four separate synthetic deliveries. ID gets two right; Road gets four. That reversal demonstrates a risk, not a guarantee about future traffic.</p><p>These rules were fixed before scoring. To choose a minimum size, use separate validation data. Once these outcomes guide a change, they cannot also give a fresh final estimate.</p>`,
+ trap:'A depth limit of one still allows eight branches. A minimum leaf size blocks this particular lookup table, not every way to overfit.',
+ code:`from math import log2
+train = ['A dry AM 0','B dry AM 0','C dry PM 0','D wet AM 1',
+         'E wet AM 0','F wet PM 1','G wet PM 1','H wet PM 0']
+train = [s.split() for s in train]
+
+def entropy(rows):
+    p = sum(int(r[3]) for r in rows) / len(rows)
+    return -sum(t*log2(t) for t in (p, 1-p) if t)
+
+def vote(rows):
+    return int(2*sum(int(r[3]) for r in rows) > len(rows))
+
+def fit(rows, minimum):
+    best, gain, leaves = None, 0, {}
+    for i in range(3):
+        groups = {}
+        for r in rows:
+            groups.setdefault(r[i], []).append(r)
+        if min(map(len, groups.values())) < minimum:
+            continue
+        after = sum(len(g)*entropy(g) for g in groups.values()) / len(rows)
+        drop = entropy(rows) - after
+        if drop > gain + 1e-12:
+            best, gain = i, drop
+            leaves = {k: vote(g) for k, g in groups.items()}
+    return best, gain, leaves, vote(rows)
+
+def predict(model, row):
+    i, gain, leaves, fallback = model
+    return fallback if i is None else leaves.get(row[i], fallback)
+
+models = [fit(train, m) for m in range(1, 6)]
+test = [s.split() for s in ('I wet AM 1','J wet PM 1',
+                            'K dry AM 0','L dry PM 0')]
+for m, model in enumerate(models, 1):
+    i, gain, _, _ = model
+    name = 'Root' if i is None else ['ID','Road','Shift'][i]
+    scores = [sum(predict(model,r) == int(r[3]) for r in data)
+              for data in (train, test)]
+    print(m, name, round(gain, 4), *scores)`,
+ codeGuide:'Run python3 courier.py. Read minimum, question, bits saved, correct of eight and correct of four. Change only the last test label. Which columns can change? Try an exact feature tie by copying Road into Shift in training. The first maximum wins (differences within 10⁻¹² count as ties).',
+ question:'A balanced binary parent splits into two pure leaves of two rows each, with opposite labels, and a balanced leaf of six. How many bits of information does the split gain?',answer:'0.4',hint:'Only the mixed leaf costs a bit per row. What fraction of rows visit it?',why:'Six of ten rows still cost one bit each. Gain = 1 − 6/10 = 0.4 bits.',transfer:'How could a question reduce uncertainty without changing any predictions?',
+ sources:[['UC Berkeley CS188 · Fall 2026 Lecture 24 · PDF pp. 35–37, 41, 45, 52 · entropy, gain and overfitting','https://inst.eecs.berkeley.edu/~cs188/fa26/assets/lectures/cs188-fa26-lec24.pdf#page=35']]
+});
+extensions.decisionTree=['Imagine covering the labels. Would learning a new tracking number tell you which old label to uncover?',
+ 'An event with probability 1/4 costs two bits because halving twice takes you from one to one quarter. Its contribution to the average is 1/4 × 2 = 0.5 bits.',
+ '<h3>When looking one step ahead fails</h3><p>Return to the four equally frequent XOR settings. The parent has two positives. Ask either switch first: both children have one positive and one negative. Each still costs one bit, so both gains are zero. Our positive-gain rule stops. Yet asking the other switch inside each child gives four pure leaves. Even with more depth available, refusing a zero-gain first step can miss a perfect tree.</p>',
+ 'Why does a fresh ID use the same vote as no split at all, even though training entropy fell to zero?'];
+function decisionTreeLab(){
+ const models=[1,2,3,4,5].map(m=>dtFit(dtTrain,m));
+ $('#lab').innerHTML=`<div class="line"><b>Courier · late = 1</b><button class="quiet" id="reset">Reset</button></div>
+ <div id="controls"><label>Minimum rows per leaf<output for="dtMin"></output><input id="dtMin" type="range" min="1" max="5" value="1"></label>
+ <label>Inspect branches<select id="dtView"><option>Road</option><option>Shift</option><option>ID</option></select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>
+ <button id="dtReveal">Reveal held-out results</button><div id="dtResult" aria-live="polite"></div>
+ <details><summary>Eight training rows</summary><div id="dtRows"></div></details>`;
+ const min=$('#dtMin'),view=$('#dtView'),show=$('#dtReveal'),fmt=x=>x.toFixed(4);
+ const table=(caption,cols,rows)=>`<table class="mdpTable"><caption>${caption}</caption><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(([active,...cells])=>`<tr class="${active?'mdpCurrent':''}">${cells.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ $('#dtRows').innerHTML=table('Training',['ID','Road','Shift','Late'],dtTrain.map(r=>[false,...r]));
+ const score=(model,data)=>data.filter(r=>dtGuess(model,r)===+r[3]).length;
+ function draw(){
+  const model=models[min.value-1],{root,best,splits}=model,s=splits.find(x=>x.name===view.value);
+  min.previousElementSibling.value=min.value;
+  $('#stats').innerHTML=`<strong>${best.name} · ${score(model,dtTrain)}/8 train</strong><span>Root ${root.y}/${root.n} late · ${fmt(root.h)} bits</span>`;
+  $('#graph').innerHTML=table('Training · bits per row',['Ask','After','Gain','Legal'],splits.map(t=>[t===best,t.name,fmt(t.after),fmt(t.gain),t.ok?'yes':'no']));
+  $('#trace').innerHTML=`<b>${s.name} · ${s.ok?'legal':'too small'}</b><br>`+(s.name==='ID'?`8 × (1/8 × 0) = 0 bits<br>One parcel per leaf. Votes: ${s.leaves.map(l=>l.key+'→'+l.vote).join(' ')}`:s.leaves.map(l=>`${l.key}: ${l.y}/${l.n} late → ${l.vote}<br>${l.n}/${root.n} × ${fmt(l.h)} = ${fmt(l.n/root.n*l.h)} bits`).join('<br>'))+`<br>Gain: ${fmt(root.h)} − ${fmt(s.after)} ≈ ${fmt(s.gain)}`;
+  $('#dtResult').innerHTML=show.hidden?table('New van · '+best.name,['ID','Road','Shift','Guess','Late'],dtTest.map(r=>[false,...r.slice(0,3),dtGuess(model,r),r[3]]))+table('Frozen rules · correct',['Min','Rule','Train','Test'],models.map((t,i)=>[i+1===+min.value,i+1,t.best.name,score(t,dtTrain)+'/8',score(t,dtTest)+'/4']))+'<p class="small">New ID → root vote 0. Test labels only score predictions.</p>':'';
+ }
+ min.oninput=view.oninput=draw;show.onclick=()=>{show.hidden=true;draw()};
+ $('#reset').onclick=()=>{min.value=1;view.selectedIndex=0;show.hidden=false;draw()};draw();
 }
 
 // Row-major bits specify the whole interpretation of Fits, not partial knowledge.
@@ -3939,8 +4372,12 @@ const examples={
   "elimination": "ABH [(4, 2), (4, 2), (4, 2)] 2/3\nAHB [(4, 2), (8, 4), (4, 2)] 2/3\nHAB [(16, 8), (8, 4), (4, 2)] 2/3",
   "sampling": "0.8 0 None 0.8 47.0588\n0.6202 0 None 0.5594 3.164\n0.8 34 0.7941 0.7792 46.1401",
   "filtering": "2/5 11/25 8/11\n59/110 287/550 236/287\n1703/2870 6371/14350 1703/6371\n1/2 1/2 1\n1 0 None",
+  "viterbi": "1 [3, 1] [None, None] 64/208\n2 [9, 9] [0, 0] 108/208\n3 [81, 27] [0, 1] 64/208\nminute votes: 010 best path: 000",
   "particles": "[0, 1, 0, 0] 0.5714285714285714 [0, 1, 0, 1]\n[1, 1, 0, 1] 0.9230769230769231 [1, 1, 1, 1]\n[0, 1, 1, 1] 0.42857142857142855 [0, 0, 0, 0]\n[0, 1, 0, 0] 1.0 [1, 1, 1, 1]\n[1, 1, 1, 1] None None",
   "voi": "70 ('Cover', {'Alarm': 'Cover', 'Clear': 'Cover'}, 0.0, 1.2, -0.5, 'Skip')\n90 ('Cover', {'Alarm': 'Cover', 'Clear': 'Leave'}, 0.72, 1.2, 0.22, 'Buy')\n100 ('Cover', {'Alarm': 'Cover', 'Clear': 'Leave'}, 1.2, 1.2, 0.7, 'Buy')",
+  "naiveBayes": "('R+', 1, False) [0.7529, 0.2471]\n('R+', 1, True) [0.8868, 0.1132]\n('G+', 0, False) [0.0, 1.0]\n('G+', 1, False) [0.3368, 0.6632]",
+  "perceptron": "and forward 6 [2, 1] -3 0 11 clean\nand reverse 8 [1, 2] -3 0 15 clean\nxor forward 8 [-1, 0] 0 4 30 cap\nxor reverse 8 [0, 0] 0 4 32 cap\nlift forward 8 [1, 1, -3] -1 0 17 clean\nlift reverse 6 [1, 1, -2] -1 0 13 clean",
+  "decisionTree": "1 ID 0.9544 8 2\n2 Road 0.3476 6 4\n3 Road 0.3476 6 4\n4 Shift 0.0488 5 2\n5 Root 0 5 2",
   "logic": "W R ['111'] ['011'] consistent\nW S ['011', '111'] [] consistent\n¬S R [] ['000'] consistent\nR ∧ ¬S S [] [] conflict",
   "firstOrder": "Reset: (True, False)\nAdd Map on Ink: (True, True)\nTables: 64\nA true, B false: 12\nB true, A false: 0",
   "ridge": "1 4\n2 1\n6 1",
@@ -4003,6 +4440,18 @@ const challenges={
  fitlogits:[
   ['A score gradient is −0.28. The predicted probability is 0.17. Recover the target frequency.',0.45,'Solve gradient = prediction minus target.','0.17 − (−0.28) = 0.45.'],
   ['For one normalized three-class row the first two logit gradients are 0.17 and −0.61. Find the last gradient.',0.44,'Both distributions sum to one.','Gradients sum to zero. Negate the partial sum −0.44.']],
+ viterbi:[
+  ['Two nights at a cabin, empty (0) or occupied (1). Given all readings, posterior percentages for 00, 01, 10, 11 are 38, 14, 5, 43. How many percentage points of exact-match probability do you lose by submitting the two marginal modes instead of the best path?',29,'Sum by first digit, then by second digit. Look up the probability of the resulting pair.','Night one favors 0 by 52 to 48. Night two favors 1 by 57 to 43. Pair 01 has 14%, while 11 has 43%. The loss is 29 points.'],
+  ['A robot ends at dock 1 with score 15 versus 12 for dock 0. At time 3 the pointers for destinations (0, 1) are (1, 0). At time 2 they are (1, 1). How many times did the winning route change docks?',2,'Start at the winning destination and look up its predecessor before consulting the earlier row.','Backtrack from 1 to 0 to 1. Both moves change docks.']],
+ decisionTree:[
+  ['A factory split sends 9 parts to a leaf with entropy 0.8 bits and 3 to a pure leaf. A second split leaves 0.7 bits on average. How many more bits of gain does the first split give per part?',0.1,'The parent cancels. Compare weighted costs, not leaf counts.','The first leaves 9/12 × 0.8 = 0.6 bits. Its gain exceeds the second by 0.7 − 0.6 = 0.1 bits.'],
+  ['A tree memorizes unique concert ticket codes. Its training root has 7 adults and 3 children. New codes use that majority. Of 20 unseen codes, 12 belong to children. What percentage does the tree classify correctly?',40,'Freeze the training majority before scoring the new tickets.','Every new code predicts adult. Eight adults out of twenty give 40%. The test majority cannot change the model.']],
+ perceptron:[
+  ['A mail filter starts with w = (−1, 0), b = 0. It sees a positive message (1, 2). After this one training decision, what score does it give a fresh message (3, 1) without learning from it?',3,'Predict on the first message, correct if necessary, then freeze the parameters.','The first score is −1, a miss. Add (1, 2) and raise b by 1. The new message scores 0×3 + 2×1 + 1 = 3.'],
+  ['A pump starts with weight 2 and bias −2. At input 1 the target is −1. Zero predicts +1. After handling this row once, what is the signed margin on a new input 5 labelled +1?',2,'Resolve the tie before scoring the second row. Multiply its score by its true label.','The tie is wrong. Subtract 1 from weight and bias to get 1 and −3. The fresh margin is (+1)(5 − 3) = 2.']],
+ naiveBayes:[
+  ['A kiln produces one cracked tile for every four intact ones. A hiss is three times as likely for cracked as intact; a streak is twice as likely. Assuming conditional independence given tile condition, what percentage probability of a crack follows from both clues?',60,'Multiply the prior odds by each likelihood ratio. Convert odds to a percentage.','Odds 1:4 become 6:4. Six of ten parts give 60%, not 150%.'],
+  ['A weather app duplicates a cloud reading. Rain still ranks first on all 20 held-out mornings, now at 90% each. It rains on 15. By how many percentage points does the forecast exceed the observed frequency?',15,'Compare the new forecast with the fraction of rainy mornings.','15/20 is 75%. The gap is 90 − 75 = 15 points. Ranking did not change. This small sample estimates a gap, not its population value.']],
  preference:[
   ['Two museum panels compare audio guides X and Y. Visitors choose X in 9 of 10 votes and curators in 3 of 10. Give visitors one quarter of the training weight. At the unregularized two-guide optimum, what percentage chance does X get?',45,'The fitted probability matches the weighted win fraction.','One quarter of 90% plus three quarters of 30% gives 45%. Y ranks higher despite X winning more raw votes.'],
   ['A frozen caption scorer gives P odds of 4 to 1 over Q and Q odds of 3 to 1 over R. On the unseen P versus R pair, what odds does Bradley–Terry give P? Enter the number before “to 1”.',12,'Score gaps add along the path. Odds are exponentials of gaps.','Exp(P − R) = exp(P − Q) × exp(Q − R) = 4 × 3 = 12. That is a model prediction, not twelve observed wins.']
@@ -4494,6 +4943,87 @@ function assessment(l){
  refresh();
 }
 
+// Optional M0 fork (AK coverage §Next batches). No notebook fields, score or unlock.
+const warmExample=`changes = [6, -2, 3]
+level = 10
+print(changes[1])
+for change in changes:
+    level = level + change
+    print(level)
+`;
+// Each choice is paired with its misconception. The second case is a fresh retry.
+const warmTasks=[
+ {topic:'Assignment',link:['function',3],practice:'In the balance starter below the code, compare the = that stores the first pair with the == that checks the result.',cases:[
+  ['What does Python print?',`tiles = 8
+spare = tiles
+tiles = tiles - 3
+print(spare, tiles)`,['5 5','8 5','8 8'],1,['Updating tiles does not update spare.','','The subtraction is stored, not just compared.'],'Read the right side first. spare gets 8. Then tiles gets 8 − 3 = 5. A single = stores a value; == asks whether two values match.'],
+  ['Which pair prints now?',`ink = 4
+left = ink + 2
+ink = left + 1
+print(ink, left)`,['7 6','4 6','7 7'],0,['','The last assignment replaces 4.','left does not track later changes to ink.'],'left gets 4 + 2 = 6. Then ink gets 6 + 1 = 7. Print ink first, then left.']]},
+ {topic:'List positions',link:['learn',3],practice:'Point to the first trip. Find where the code requests the first rate.',cases:[
+  ['Which reading prints?',`depths = [14, 3, 9, 2]
+print(depths[2])`,['3','2','9'],2,['Counting from one gives the second item.','The number in brackets is a position, not a reading.',''],'Start at zero: position 0 holds 14, 1 holds 3, 2 holds 9 and 3 holds 2.'],
+  ['Which label prints?',`bins = ['oak', 'ash', 'elm']
+print(bins[1])`,['oak','ash','elm'],1,['The first label has index 0.','','The last label here has index 2.'],'Count offsets from oak: zero steps to oak, one to ash, two to elm.']]},
+ {topic:'Following a loop',link:['function',3],practice:'Open the balance starter below the code. Trace the volume in each pass before filling its gaps.',cases:[
+  ['A locker starts with 5 parcels. What prints?',`stock = 5
+for move in [4, -3, 2]:
+    stock = stock + move
+print(stock)`,['8','3','2'],0,['','That is the net change, without the starting stock.','That is only the last move.'],'Repeat the indented line once per move. Carry the new stock forward: 5 → 9 → 6 → 8. The unindented print runs once at the end.'],
+  ['How much ribbon remains?',`length = 17
+for cut in [2, 5, 1]:
+    length = length - cut
+print(length)`,['16','8','9'],2,['That removes only the last cut.','That is the ribbon used, not what remains.',''],'Start at 17. Removing 2 leaves 15, removing 5 leaves 10, removing 1 leaves 9.']]},
+ {topic:'Signed rates & units',link:['function',2],practice:'Read how units cancel. Find the term that stays when the input is zero.',cases:[
+  ['A dye tank starts at 11 L and ends at 5 L after 4 minutes. In level = 11 L + rate × time, what is the rate?',null,['+1.5 L/min','−6 L','−1.5 L/min'],2,['The level fell. Use final minus initial.','That is the total change. A rate is per minute.',''],'Subtract the starting level, then divide by time: (5 − 11) L ÷ 4 min = −6/4 L/min = −1.5 L/min. Check: 11 + (−1.5) × 4 = 5.'],
+  ['A spool goes from 9 m to 6 m in 6 turns. With a constant change per turn, what rate belongs in the same rule?',null,['−0.5 m/turn','−3 m','+0.5 m/turn'],0,['','Divide that loss across all six turns.','The spool is getting shorter.'],'The change is 6 − 9 = −3 m. Divide by 6 turns: −0.5 m/turn. Six such changes take 9 m to 6 m.']]},
+ {topic:'Centered slope',link:['slope',2],practice:'Compare one-sided and centered gaps. Mark both input positions before dividing.',cases:[
+  ['At 3 s a lift is at 7 m. At 7 s it is at 19 m. Estimate its speed at 5 s using both readings: change in height ÷ time between readings.',null,['6 m/s','3 m/s','12 m/s'],1,['Two seconds is only half the span.','','That uses the height change without dividing by elapsed time.'],'The readings sit 2 s either side of 5 s. The full width is 7 − 3 = 4 s. Divide (19 − 7) m by 4 s to get 3 m/s. This average need not be the exact speed at 5 s.'],
+  ['A cooling tile reads 24 °C at 8 min and 18 °C at 12 min. Estimate its signed rate at 10 min using both readings.',null,['−3 °C/min','+1.5 °C/min','−1.5 °C/min'],2,['Use the full interval, not the distance from the middle.','The temperature drops as time increases.',''],'Right minus left on both axes: (18 − 24) °C ÷ (12 − 8) min = −6/4 °C/min.']]}];
+
+function warmGuidance(i,round,pick){
+ const [, ,options,key,hints,work]=warmTasks[i].cases[round];
+ const matched=pick===key;
+ return {matched,retry:!matched && round===0,explanation:(matched?'Yes. ':hints[pick]+' Answer: '+options[key]+'. ')+work};
+}
+function openDiagnostic(){
+ const box=document.createElement('dialog');box.id='warmup';box.setAttribute('aria-labelledby','warmTitle');
+ box.innerHTML=`<form method="dialog"><button aria-label="Close diagnostic">✕</button></form><div class="eyebrow">Optional · Before lesson 01</div><h2 id="warmTitle">Find a starting point</h2><p class="small">Skip any prompt. No score or mastery judgment. Closing clears your answers. Opening a lesson works as usual.</p><section></section><details><summary>Try a Python example</summary><p>Predict the second change, then the level after each move. Save this file and run <code>python3 tank.py</code> in its folder. Move the last print left by four spaces. Which lines disappear?</p><pre tabindex="0">${warmExample}</pre><a download="tank.py" href="data:text/plain;charset=utf-8,${encodeURIComponent(warmExample)}">Save tank.py</a></details>`;
+ document.body.append(box);box.onclose=()=>box.remove();box.showModal();
+ const panel=box.querySelector('section'),review=new Set();
+ function link(i){
+  const {link:[id,d],practice}=warmTasks[i];
+  return `<p class="small">${practice}</p><button data-prereq="${id}" data-layer="${d}">${lessons.find(l=>l.id===id).short} · ${depthNames[d]} →</button>`;
+ }
+ function show(i,round=0){
+  const task=warmTasks[i];
+  if(!task){
+   panel.innerHTML=`<h3 tabindex="-1">${review.size?'Revisit these steps':'Start with a prediction'}</h3>`+
+    [...review].map(j=>`<h4>${warmTasks[j].topic}</h4>${link(j)}`).join('')+
+    `<p>${review.size?'Suggestions include skipped prompts and first misses, even after a retry. You can also start at the beginning.':'Try the rover before seeing the result. Explain what would change your prediction.'}</p><button class="go" data-prereq="learn" data-layer="0">Open lesson 01 →</button> <button data-again>Start over</button>`;
+   panel.querySelector('[data-again]').onclick=()=>{review.clear();show(0)};
+  }else{
+   const [prompt,code,options]=task.cases[round];
+   panel.innerHTML=`<h3 tabindex="-1">${i+1} / ${warmTasks.length} · ${task.topic}${round?' · Retry':''}</h3><p>${prompt}</p>${code?`<pre tabindex="0">${code}</pre>`:''}<div class="actions">${options.map((a,j)=>`<button data-pick="${j}">${a}</button>`).join('')}</div><div class="warmReply"><button data-skip>Skip this prompt →</button></div>`;
+   panel.querySelector('[data-skip]').onclick=()=>{review.add(i);show(i+1)};
+   panel.querySelectorAll('[data-pick]').forEach((b,j)=>b.onclick=()=>{
+    const g=warmGuidance(i,round,j);if(!g.matched)review.add(i);
+    panel.querySelectorAll('[data-pick]').forEach(c=>{c.disabled=true;c.setAttribute('aria-pressed',String(c===b))});
+    const reply=panel.querySelector('.warmReply');
+    reply.innerHTML=`<p tabindex="-1">${g.explanation}</p>${g.retry?'<button class="go" data-retry>Try a new case</button> ':''}<button data-continue>${i===warmTasks.length-1?'See suggestions':'Next prompt'} →</button>${g.matched?'':link(i)}`;
+    if(g.retry)reply.querySelector('[data-retry]').onclick=()=>show(i,1);
+    reply.querySelector('[data-continue]').onclick=()=>show(i+1);
+    reply.querySelector('p').focus();
+   });
+  }
+  panel.querySelector('h3').focus({preventScroll:true});box.scrollTop=0;
+ }
+ panel.onclick=e=>{const b=e.target.closest('[data-prereq]');if(b){box.close();jump(lessons.findIndex(l=>l.id===b.dataset.prereq),+b.dataset.layer)}};
+ show(0);
+}
+
 const key='intelligence.lab.v1';
 function fresh(){return {version:1,reader:2,depth:0,first:{},roverTiming:'unseen',trainingVersion:2,current:lessons[0].id,dark:matchMedia('(prefers-color-scheme:dark)').matches,notes:{},pred:{},solved:{},attempts:{},evidence:newEvidence()}}
 function restore(obj){if(!obj||obj.version!==1||!lessons.some(l=>l.id===obj.current)||(obj.reader!==undefined&&obj.reader!==2)||(obj.trainingVersion!==undefined&&obj.trainingVersion!==2)||![obj.notes,obj.solved,obj.pred,obj.attempts??{},obj.first??{}].every(validRecord))throw Error('Incompatible notebook');
@@ -4531,7 +5061,7 @@ const studyRoutes=[
  ['Predict the next letter','After Train one neuron. Count first, then compare models on new words.','sample bigram softmax fitlogits benchmark context'],
  ['Look inside a text model','After context windows and gradients. Follow the shapes before tracing attention.','matrix embeddings contextMLP hierarchy tokenizer attention block nextToken'],
  ['Find a route or plan a move','After Inputs and rules. Compare number of stops with cost. Then try an opponent.','states frontier estimate csp minimax'],
- ['Reason from noisy clues','After fractions. Start with counts; compare exact and sampled answers.','sample bayes bayesNet elimination sampling filtering particles voi'],
+ ['Reason from noisy clues','After fractions. Start with counts; compare exact and sampled answers.','sample bayes bayesNet elimination sampling filtering viterbi particles voi naiveBayes perceptron decisionTree'],
  ['Learn from decisions','After States and paths and Bayes. Compare planning with learning from one outcome.','expectimax mdp policyIteration qLearning'],
  ['Test a logical claim','Only true and false needed. Look for a single case that breaks a rule.','logic firstOrder'],
  ['Audit an experiment','After Test against baselines. Compare the same cases, then vary one choice.','paired ablation abstention preference']
@@ -4540,7 +5070,7 @@ function openRoutes(){
  const box=document.createElement('dialog');box.id='routes';box.setAttribute('aria-labelledby','routesTitle');
  box.innerHTML=`<form method="dialog"><button aria-label="Close routes">✕</button></form><h2 id="routesTitle">Choose a route</h2><p>Pick a goal and follow its links in order. Return here from the lesson index. Next follows book order.</p>`+
  studyRoutes.map(([goal,need,ids],i)=>`<details ${i?'':'open'}><summary>${goal}</summary><p class="small">${need}</p>${ids.split(' ').map(id=>`<button data-stop="${id}">${lessons.find(l=>l.id===id).short} →</button>`).join('')}</details>`).join('')+
- '<p class="small">These are short paths, not full courses. No guided lessons yet on decision trees, Viterbi decoding or training a whole transformer.</p>';
+ '<p class="small">These are short paths, not full courses. No guided lesson yet on training a whole transformer.</p>';
  document.body.append(box);box.onclose=()=>box.remove();
  box.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{box.close();jump(lessons.findIndex(l=>l.id===b.dataset.stop))});box.showModal();
 }
@@ -4550,6 +5080,8 @@ function nav(){const {seen,solved:n,first,pairs,due}=overview(state);
  <div class="small">${first} first try without recorded help<br>${pairs} transfer pairs</div>
  <button id="chooseRoute" aria-haspopup="dialog">Choose a route →</button><button id="showProgress">Review evidence →</button>${due.length?`<button id="due">${due.length} later cases ready →</button>`:''}</div>`+
  lessons.map((l,i)=>`${l.group!==lessons[i-1]?.group?`<h3>${l.group}</h3>`:''}<button data-index="${i}" ${l===current()?'aria-current="page"':''}><span>${state.solved[l.id]?'✓':num(i)}</span>${l.short}</button>`).join('')+'<button id="openCapstone" aria-haspopup="dialog"><span>↗</span>Final capstone</button>';
+ $('#chooseRoute').insertAdjacentHTML('beforebegin','<button id="tryWarm" aria-haspopup="dialog">Beginner diagnostic →</button>');
+ $('#tryWarm').onclick=openDiagnostic;
  $('#chooseRoute').onclick=openRoutes;
  $('#openCapstone').onclick=openCapstone;
  $('#nav').querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>jump(+b.dataset.index));
@@ -4630,8 +5162,12 @@ function mountLab(l,i,d){
  else if(l.id==='elimination')veLab();
  else if(l.id==='sampling')echoLab();
  else if(l.id==='filtering')fanLab();
+ else if(l.id==='viterbi')viterbiLab();
  else if(l.id==='particles')particleLab();
  else if(l.id==='voi')voiLab();
+ else if(l.id==='naiveBayes')naiveBayesLab();
+ else if(l.id==='perceptron')perceptronLab();
+ else if(l.id==='decisionTree')decisionTreeLab();
  else if(l.id==='logic')logicLab();
  else if(l.id==='firstOrder')firstOrderLab();
  else if(l.id==='paired')pairedLab();
@@ -4667,6 +5203,10 @@ function render(){const l=current(),i=pos(),d=state.depth;document.title=l.short
  const head=[l.title,l.instrument,l.heading,'Trace the program','Try a new case'][d];
  const text=[preview&&l.id==='fitlogits'?'Start from equally likely symbols. Which way should a single score move?':l.intro,l.detail||l.base,'',l.codeGuide||walk[l.id],'Use what you learned about '+l.short.toLowerCase()+'. Check the number, then explain your reasoning.'][d];
  $('#lead').innerHTML=`<div class="eyebrow">${num(i)} &nbsp; / &nbsp; ${d?l.short:l.group}</div><h1 tabindex="-1">${head}</h1>${text?`<p class="intro">${text}</p>`:''}${d===0&&l.context?`<p>${l.context}</p>`:''}`;
+ if(i===0&&d===0){
+  $('#lead').insertAdjacentHTML('afterbegin','<button id="beforeCourse" aria-haspopup="dialog">Optional · Check Python &amp; math first →</button>');
+  $('#beforeCourse').onclick=openDiagnostic;
+ }
  $('#read').innerHTML='';mountLab(l,i,preview?4:d);
  // These texts explicitly give the four-pulse distance, independent of the controls.
  if((l.id==='function'&&d===2)||(l.id==='test'&&[0,2,3].includes(d)))exposeRover();
