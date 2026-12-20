@@ -117,6 +117,16 @@ main{flex:1;min-width:0;padding:0 clamp(26px,4.25vw,86px) 52px}.sheet{max-width:
 #warmup [data-skip]{border:none;padding-left:0;color:var(--muted)}
 #warmup [data-retry]{margin-bottom:6px}#warmup [data-prereq]{text-align:left}
 @media(max-width:480px){#warmup{padding:16px}#warmup pre{padding:10px;font-size:12px}}
+/* Shared reader rhythm and touch-sized stage navigation. */
+html{scroll-padding-top:calc(var(--bar) + 64px)}
+#depth{gap:8px;margin-bottom:32px;position:sticky;top:var(--bar);z-index:2;background:var(--paper)}
+#depth button{min-width:60px;min-height:48px;padding:12px 8px;transition:color .16s ease,border-color .16s ease}
+#depth button[aria-current]{border-bottom-width:3px}
+#beforeCourse{background:none;margin:12px 0;color:var(--muted);padding-left:0}
+#lead h1{margin-top:12px;margin-bottom:16px}
+.courseMeta .small{margin:8px 0}
+@media(max-width:825px){#depth{gap:0;margin-bottom:20px}#depth button{flex:1;min-width:0;padding:10px 2px}#lab{margin-top:4px}}
+@media(prefers-reduced-motion:reduce){#depth button{transition:none}}
 </style></head><body>
 <header><div class="brand"><button id="menu" aria-label="Lesson index" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 22 22" width="21" height="21"><rect x="2" y="3" width="18" height="16" rx="3"/><path d="M8 3v16"/></svg></button><svg aria-hidden="true" width="31" height="31" viewBox="0 0 36 36"><g fill="none" stroke="var(--teal)" stroke-width="3.4" stroke-linecap="round" transform="rotate(33 18 18)"><path d="M6 15v10M12 8v21M18 4v28M24 7v21M30 11v10"/></g></svg>Intelligence Lab</div><span id="crumb"></span><div class="tools"><button id="notes" aria-label="Notebook"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M12 8h4m-4 4h3"/></svg><span>Notebook</span></button><button id="theme" aria-label="Switch appearance"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/></svg></button></div></header>
 <div id="warning" role="status"></div><div id="page"><nav id="nav" aria-label="Lesson index"></nav><main><div class="sheet"><div id="depth" role="group" aria-label="Depth in this lesson"></div><div id="spread"><article id="lead"></article><aside id="lab" aria-label="Experiment"></aside><article id="read"></article></div><footer></footer></div></main></div>
@@ -484,12 +494,29 @@ for x,y in [(0,0),(0,1),(1,0),(1,1)]:
 lessons.splice(lessons.findIndex(l=>l.id==='frontier'),0,xorLesson);
 extensions.xor=['When training cannot fit a pattern, check what the architecture can express before changing the optimizer.','A threshold returns one label above a boundary and the other at or below it.',`<h3>Change the inputs or change the network?</h3><p>For binary inputs, the product xy is 1 precisely when both switches are on. If you supply that product as a third input, the linear score x+y−2xy−0.5 solves all four rows. In the original square this still draws a nonlinear boundary; in the new feature space it is an ordinary linear cut.</p><p>A hand-designed product feature and a two-unit hidden layer solve the same limitation in different ways. One asks the designer to name a useful interaction; the other introduces a family of intermediate features. To compare them fairly, ask what prior knowledge each receives and what happens away from the four observed points.</p>`,'How would you train the two-unit network and separate poor initialization from an architecture that cannot express the target?'];
 
+// Preserve count-based cuts: 1/10 + 2/10 rounds above 3/10.
+const ticketCuts=new WeakMap();
 function normalize(weights,alpha=0){
  if(!weights.length||!Number.isFinite(alpha)||alpha<0||weights.some(x=>!Number.isFinite(x)||x<0))throw new RangeError('Invalid weights');
  const total=weights.reduce((a,b)=>a+b+alpha,0);if(!total||!Number.isFinite(total))throw new RangeError('Need positive finite total');
- return weights.map(x=>(x+alpha)/total);
+ const p=weights.map(x=>(x+alpha)/total);
+ if(p.length>2){
+  let prefix=0;
+  ticketCuts.set(p,{original:p.slice(),edges:weights.map(x=>(prefix+=x+alpha)/total)});
+ }
+ return p;
 }
-function pick(p,u){if(!Number.isFinite(u)||u<0||u>=1)throw new RangeError('Need 0 ≤ u < 1');let c=0;for(let i=0;i<p.length;i++){c+=p[i];if(u<c)return i}return p.findLastIndex(v=>v>0)}
+function pick(p,u){
+ if(!Number.isFinite(u)||u<0||u>=1)throw new RangeError('Need 0 ≤ u < 1');
+ const saved=ticketCuts.get(p);
+ const cuts=saved&&saved.original.length===p.length&&saved.original.every((v,i)=>v===p[i])?saved.edges:null;
+ let c=0;
+ for(let i=0;i<p.length;i++){
+  c=cuts?cuts[i]:c+p[i];
+  if(u<c)return i;
+ }
+ return p.findLastIndex(v=>v>0);
+}
 const alphabet='.ant', trainingWords=['an','ant','at'];
 function countPairs(words,chars){const c=Array.from(chars,()=>Array(chars.length).fill(0));for(const word of words){const row='.'+word+'.';for(let i=1;i<row.length;i++){const p=chars.indexOf(row[i-1]),q=chars.indexOf(row[i]);if(p<0||q<0)throw RangeError('Unknown character');c[p][q]++}}return c}
 function wordLoss(word,counts,chars,alpha){const s='.'+word+'.';let loss=0;for(let i=1;i<s.length;i++){const row=counts[chars.indexOf(s[i-1])];if(!row)throw RangeError('Unknown character');if(!alpha&&row.every(x=>x===0))return Infinity;const p=normalize(row,alpha)[chars.indexOf(s[i])];if(p===undefined)throw RangeError('Unknown character');loss-=Math.log(p)}return loss/(s.length-1)}
@@ -829,7 +856,7 @@ function fitMLP(p,ids,y,eta,n){
 if(typeof module!=='undefined')module.exports={dense,initialMLP,mlpBatch,fitMLP,mlpFixture};
 
 const mlpLesson={id:'contextMLP',group:'Language models',short:'Train a context network',title:'How do features learn together?',instrument:'Context training bench',formula:'logits = tanh(FW + b)U + c',intro:'We can now turn two previous symbols into features. Learn which combinations predict the next symbol rather than giving each combination its own independent row.',base:'Every example passes through the same weights. The hidden layer combines features from different positions; a nonlinear activation lets those combinations express more than a single weighted sum.',pred:['Two training rows have exactly the same context but different targets. What can a deterministic model predict?', ['A different distribution for each row','The same distribution for both','Nothing until it sees more rows'],1,'Its input is identical, so its prediction must be identical. Uncertainty is appropriate here.'],task:'At rate 0.3, compare updates 0 and 30. Track loss and the first hidden unit for an. Repeat with all zeros and balanced targets. Now switch just the targets to imbalanced. Which gradient is nonzero at step 0? Does lower loss at step 30 mean the model learned to use context?',heading:'One pass through a tiny multilayer perceptron',derivation:`This fixture has four examples, two positions and two embedding features per position. Gather and flatten to F with shape [4,4]. Let the first weight matrix W have shape [4,4]: input features by hidden units. For each example, multiply corresponding inputs and weights, sum over the shared inner axis, then add the same bias vector b. Apply tanh elementwise.<div class="eq">F [B,4] · W [4,4] → [B,4]<br>tanh → H [B,4]<br>H [B,4] · U [4,V] → logits [B,V]</div>Each example receives its own softmax over vocabulary, and the batch loss averages the negative log probability of each target. For each output score the gradient is (p − one-hot target) / B. Multiplying these messages by outgoing weights returns the signal to the hidden layer. Multiply by 1−H² to pass through tanh, then trace the message through W and back to the embedding rows. Repeated IDs accumulate.<p>Each weight gradient sums the product of its input and upstream signal across examples. The batch axis is reduced during parameter updates, not during prediction. The same matrix is used for every example; no example can see another example's target in its forward pass.</p>
-<h3>Can a zero start learn anything?</h3><p>With all parameters zero, H is zero, so the gradient of U is zero. U itself is zero, so no signal reaches b, W or the embedding table E. The output bias c receives the average of the score gradients directly.</p>
+<h3>Can a zero start learn anything?</h3><p>With all parameters zero, H is zero, so the gradient of U is zero. U itself is zero, so no signal reaches b, W or the embedding table E. The output bias c sums the score gradients across examples. Each already includes 1/B, so do not divide again.</p>
 <div class="eq">∂L/∂cⱼ = mean predicted probability of j − fraction of targets equal to j</div>
 <p>Read the contexts in order: .a, an, nt, an. For targets n, t, ., a each symbol occurs once. Each prediction is ¼, so even the bias gradients cancel. Loss stays at ln 4. Change just the first target from n to a. In vocabulary order (. a n t), the initial bias gradient becomes (0, −¼, ¼, 0). A positive learning rate raises the score of a and lowers that of n for every input.</p>
 <p>Each gradient norm is the square root of the sum of squared entries for that parameter. It measures size, not direction. Compare the signed gradient of c with the actual bias after one update.</p>`,trap:'Balanced targets leave the all-zero network completely stuck. With imbalanced targets the output bias alone can reduce loss by fitting class frequencies. Neither run learns context: every hidden activation stays zero.',code:`from math import tanh
@@ -2550,6 +2577,141 @@ function netLab(){
  $('#controls').oninput=draw;$('#reset').onclick=()=>{prior.value=20;lamp.value=ben.value=-1;rule.value='or';draw()};draw();
 }
 
+// Action names identify their state: Sell/Sail at Dock, Dive at Reef.
+// Each entry is a complete voyage: null = miss, otherwise the subsequent Dive reward.
+function harborFit(trips,g){
+ const rows={},visits={},q={Sell:0,Sail:0,Dive:0},targets=[];
+ function observe(a,r,next){
+  const n=visits[a]=(visits[a]||0)+1;
+  const row=rows[a]??={},edge=row[next]??={count:0,sum:0};
+  edge.count++;edge.sum+=r;
+  const target=r+g*(next==='Reef'?q.Dive:0);
+  if(a==='Sail')targets.push(target);
+  q[a]+=(target-q[a])/n;
+ }
+ observe('Sell',3,'End');
+ for(const pay of trips){
+  observe('Sail',-1,pay===null?'End':'Reef');
+  if(pay!==null)observe('Dive',pay,'End');
+ }
+ const plan={},v={End:0};
+ for(const a of ['Dive','Sell','Sail']){
+  if(!visits[a]){plan[a]=null;continue}
+  plan[a]=0;
+  for(const [next,e] of Object.entries(rows[a])){
+   e.p=e.count/visits[a];e.reward=e.sum/e.count;
+   plan[a]+=e.p*(e.reward+g*v[next]);
+  }
+  if(a==='Dive')v.Reef=plan[a];
+ }
+ const pick=t=>visits.Sail&&t.Sail>t.Sell?'Sail':'Sell';
+ return {rows,visits,q,targets,plan,policy:pick(plan),greedy:pick(q),p:visits.Sail?(rows.Sail.Reef?.p??0):null};
+}
+function harborTest(fit,batch,g){
+ const hits=batch.filter(x=>x!==null),rate=hits.length/batch.length;
+ const mean=batch.reduce((s,x)=>s-1+g*(x??0),0)/batch.length;
+ return {rate,mean,gap:fit.p===null?null:100*Math.abs(fit.p-rate),returns:[fit.policy,fit.greedy].map(a=>a==='Sell'?3:mean)};
+}
+lessons.splice(lessons.findIndex(l=>l.id==='qLearning')+1,0,{
+ id:'modelBased',group:'Decisions',short:'Model-based RL',title:'Should the boat leave the dock?',instrument:'A harbor log and a tide change',formula:'Counts → transition odds and rewards → plan',
+ intro:'Sell the catch at the dock for 3 credits, or spend 1 to sail. If you reach the reef you can dive once for a variable payoff. A missed reef ends the trip. How would you price tomorrow’s voyage if nobody told you the odds?',
+ pred:['A new log has six sales and no voyages. What does it tell you about the chance of reaching the reef after Sail?',['Zero','Unknown','One chance in six'],1,'The denominator is the number of voyages, not days. There were no trials of Sail.'],
+ base:'A model predicts where each action leads and what it pays. Planning asks what to do if those predictions hold. Q-learning skips the prediction table and updates action values directly. Both can use exactly the same observations.',
+ experiment:'Read each number as a reef arrival followed by its Dive reward. A miss has no dive. Both learners see one Sell and the selected voyages, starting fresh. The discount γ prices the next step. Sell wins ties and is the fallback if Sail is untried.',
+ task:'Start with one voyage. Why does the planner favor Sail while Q favors Sell? Try four, then reverse those four without changing their outcomes. Reset and reveal calm water, then a changed tide. Which numbers should stay frozen?',
+ heading:'Price the second step first',
+ derivation:`<h2>1 · Count only comparable trials</h2><p>Write each step as (state, action, reward, destination). The first voyage gives (Dock, Sail, −1, Reef) then (Reef, Dive, 8, End). At reset three of four sails reach Reef. Neither the sale nor the dives belong in that denominator.</p>
+ <div class="eq">T̂(s′|s,a) = N(s,a,s′) / N(s,a)<br>R̂(s,a,s′) = sum of rewards on that edge / N(s,a,s′)</div>
+ <p>For a tried action, unseen destinations get zero empirical mass, not proof of impossibility. Never divide by zero: leave their rewards unknown. An untried action has no distribution at all.</p>
+ <h2>2 · Plan backward</h2><p>End is worth zero. At Reef the only choice is Dive, so its value is (8 + 12 + 10) / 3 = 10. At Dock compare the two actions. Weight each possible immediate reward plus discounted continuation by its fitted probability.</p>
+ <div class="eq">Q̂(s,a) = Σ T̂(s′|s,a)[R̂(s,a,s′) + γ V̂(s′)]<br>V̂(s) = max over supported actions of Q̂(s,a)<br>Sail = ¾(−1 + 0.8 × 10) + ¼(−1) = 5<br>Sell = 3</div>
+ <p>The cost applies even on a miss. The model says Sail. One backward pass suffices because no trip can revisit Dock.</p>
+ <h2>3 · Same evidence, different timing</h2><p>Start Q at zero. On visit n to each pair, move 1/n of the way toward r + γ max Q(next), with no continuation at End. Just before each successful sail update, Dive is worth 0, 8, then 10. Each dive comes <em>after</em> its sail.</p>
+ <div class="eq">Sail targets: −1, 5.4, 7, −1<br>Q(Sail) = 10.4 / 4 = 2.6 → Sell</div>
+ <p>Reversing whole voyages preserves the model but changes the targets to −1, −1, 7, 7.8. Their mean is 3.2, enough to switch. This compares one online pass with exact planning, not equal computation or converged algorithms.</p>
+ <h2>4 · Test a frozen forecast</h2><p>In four separate calm trials, three arrivals match the 75% forecast. Change only the test tide: one arrival in four leaves a 50 percentage point absolute gap. The mean Sail return falls to −1 + 0.8 × 10 / 4 = 1. Selling still pays 3. An exact solution to yesterday’s model can lose today.</p>
+ <p>This is one calibration bin for one action, not a guarantee. Four trials are noisy; the shift is staged, not inferred. Collect fresh voyages under the new tide before refitting. Keep another batch untouched for the next check.</p>`,
+ trap:'A zero count for an entire action is missing evidence. A perfect fit to one lucky trip does not make the next arrival certain.',
+ code:`def fit(trips, g):
+    edges, visits, targets = {}, {}, []
+    q = dict(Sell=0, Sail=0, Dive=0)
+    def see(a, reward, dest):
+        visits[a] = visits.get(a, 0) + 1
+        edges.setdefault(a, {}).setdefault(dest, []).append(reward)
+        y = reward + g * (q['Dive'] if dest == 'Reef' else 0)
+        if a == 'Sail':
+            targets.append(y)
+        q[a] += (y - q[a]) / visits[a]
+
+    see('Sell', 3, 'End')
+    for pay in trips:
+        see('Sail', -1, 'End' if pay is None else 'Reef')
+        if pay is not None:
+            see('Dive', pay, 'End')
+
+    plan, model, value = {}, {}, {'End': 0}
+    for a in ('Dive', 'Sell', 'Sail'):
+        plan[a] = None
+        if a not in visits:
+            continue
+        model[a] = {d: (len(rs)/visits[a], sum(rs)/len(rs))
+                    for d, rs in edges[a].items()}
+        plan[a] = sum(p*(r + g*value[d])
+                      for d, (p, r) in model[a].items())
+        if a == 'Dive':
+            value['Reef'] = plan[a]
+    def pick(t):
+        return 'Sail' if trips and t['Sail'] > t['Sell'] else 'Sell'
+    p = model['Sail'].get('Reef', (0,))[0] if trips else None
+    return model, plan, q, targets, p, pick(plan), pick(q)
+
+def score(fitted, batch, g):
+    p, policy, greedy = fitted[-3:]
+    rate = sum(x is not None for x in batch)/len(batch)
+    mean = sum(-1 + g*(x or 0) for x in batch)/len(batch)
+    gap = None if p is None else 100*abs(p-rate)
+    return rate, mean, gap, [mean if a == 'Sail' else 3 for a in (policy, greedy)]
+
+gamma = 0.8
+log = [8, 12, 10, None, None, None][:4]
+fitted = fit(log, gamma)
+print('model, plan, Q, targets, p, actions:', *fitted)
+for batch in ([12, None, 8, 10], [None, None, 10, None]):
+    print('rate, Sail, gap (pp), returns:', *score(fitted, batch, gamma))`,
+ codeGuide:'Save as harbor.py and run python3 harbor.py. Change the slice to [:0] or [:6], or reverse log before fit. Each model entry stores (probability, mean reward). Compare the two actions in planner then Q order.',
+ question:'A rover tries Scan four times at cost 1 each. Twice it finds a site, then Collect ends the run for 6 and 10 respectively. The other scans end immediately. At γ = 0.5, what is the fitted value of Scan?',answer:'1',hint:'Average the two collections first. Charge every scan.',why:'Collect averages 8. The plan gives −1 + (2/4) × 0.5 × 8 = 1.',transfer:'Which prediction would you test before trusting Scan on different terrain?',
+ sources:[B('rl/mbl','5.2 · Model-Based Learning (counts and rewards)'),B('rl/mfl','5.3.3 · Q-Learning')]
+});
+extensions.modelBased=['Keep two notebooks. One records destinations and receipts. The other records what each job seemed worth at the instant you tried it.',
+ 'Cover the dive reward on the first trip. Q must price Sail now, before you uncover it. The planner gets to reopen the notebook afterward.',
+ '<h3>Where does the decision flip?</h3><p>Holding mean Dive reward at 10 and γ at 0.8, Sail beats Sell when −1 + 8p exceeds 3, or p exceeds one half. Add two misses to the original four voyages. Three arrivals in six leave the planner exactly indifferent. Our tie rule selects Sell. With those payoffs fixed, each ten percentage point error in arrival probability changes the predicted return by 0.8 credits.</p>',
+ 'Why can a new Dive receipt change the planner’s Sail value before another Sail update occurs?'];
+function harborLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Dock → Reef</b><button id="reset" class="quiet">Reset</button></div>
+ <div id="controls"><label>Training voyages<output for="hbN"></output><input id="hbN" type="range" min="0" max="6" value="4"></label>
+ <label>Order<select id="hbOrder"><option>Logged</option><option>Reverse</option></select></label>
+ <label>Discount γ<select id="hbG"><option>0.8</option><option>0.5</option><option>0</option><option>1</option></select></label>
+ <label>Held out<select id="hbTest"><option>Hidden</option><option>Calm</option><option>Changed tide</option></select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const n=$('#hbN'),order=$('#hbOrder'),gamma=$('#hbG'),test=$('#hbTest');
+ const fmt=x=>x==null?'unknown':String(+x.toFixed(2)),log=xs=>xs.map(x=>x??'miss').join(' · ')||'none';
+ function draw(){
+  const trips=[8,12,10,null,null,null].slice(0,+n.value),g=+gamma.value;
+  if(order.selectedIndex)trips.reverse();
+  n.previousElementSibling.value=n.value;
+  const f=harborFit(trips,g),{rows,visits,plan,targets,q}=f;
+  $('#stats').innerHTML=`<strong>Plan → ${f.policy}</strong><strong>Q → ${f.greedy}</strong>`;
+  const edges=Object.entries(rows).flatMap(([a,row])=>Object.entries(row).map(([d,e])=>`${a} → ${d}<br>P ${e.count}/${visits[a]} = ${fmt(e.p)} · R ${e.sum}/${e.count} = ${fmt(e.reward)}`));
+  $('#graph').innerHTML=`<b>1 · Observations</b><br>Sell +3 · Sail −1 each<br>${log(trips)}<br><br><b>2 · Fitted edges</b><br>${edges.join('<br>')}<br><br><b>3 · Dock values</b><br>Sell ${plan.Sell} in both · Dive ${fmt(plan.Dive)}<br>`+
+   (trips.length?`Sail: −1 + ${g} × ${fmt(f.p)} × ${fmt(plan.Dive)} = ${fmt(plan.Sail)}<br>Q targets: ${targets.map(fmt).join(' · ')}<br>Q(Sail) = ${fmt(q.Sail)}`:'Sail unknown · no trials. Q starts at 0, not evidence.');
+  if(!test.selectedIndex){$('#trace').textContent='4 · Reveal a separate batch to check the arrival forecast.';return}
+  const batch=test.selectedIndex===1?[12,null,8,10]:[null,null,10,null],t=harborTest(f,batch,g);
+  $('#trace').innerHTML=`<b>4 · ${test.value} · test only</b><br>${log(batch)}<br>`+(f.p===null?'No forecast to score':`Forecast ${fmt(100*f.p)}% · observed ${100*t.rate}% · gap ${fmt(t.gap)} pp`)+`<br>Mean Sail ${fmt(t.mean)} · Sell 3<br>Policy returns: plan ${fmt(t.returns[0])} · Q ${fmt(t.returns[1])}`;
+ }
+ n.oninput=order.oninput=gamma.oninput=test.oninput=draw;
+ $('#reset').onclick=()=>{n.value=4;order.selectedIndex=gamma.selectedIndex=test.selectedIndex=0;draw()};draw();
+}
+
 // Binary dense factors. Keys use the named axes in order, never positional joins.
 function relayVE(order='ABH',x=1,y=1,prior=50){
  const axes='QHAB',steps=[];
@@ -3293,7 +3455,7 @@ for facts, q in [('W', 'R'), ('W', 'S'), ('¬S', 'R'), ('R ∧ ¬S', 'S')]:
 lessons.splice(lessons.findIndex(l=>l.id==='voi')+1,0,logicLesson);
 extensions.logic=['A countermodel must respect every fact and rule. Only then can its false query defeat a guarantee.',
  'Write the four pairs of bits in order. Cross out pairs where the first is true and the second false. Is the second bit forced when the first is zero?',
- '<h3>Why does more evidence never revive a discarded row?</h3><p>Adding a fact intersects the current model set with the worlds satisfying that fact. Any subset of worlds that all satisfy S still satisfies S throughout. So adding premises never retracts a classical entailment, even when the subset becomes empty. Changing a rule is different: replacing R → W with W → R restores 100. Which guarantee about rainy mornings disappears?</p>',
+ '<h3>Why does more evidence never revive a discarded row?</h3><p>Adding a fact intersects the current model set with the worlds satisfying that fact. Any subset of worlds that all satisfy S still satisfies S throughout. So adding premises never retracts a classical entailment, even when the subset becomes empty. Changing a rule is different. Set Facts F to R alone. With R → W, only 111 survives. Replace it with W → R: now 100 is possible too, since dry soil triggers neither rule. With the original fact W, 100 stays excluded under either rule. Which guarantee about rainy mornings disappears?</p>',
  'How would you convince a teammate that the robot can skip watering without claiming it rained? Give two complete histories.'];
 function logicLab(){
  const select=(id,label,items)=>`<label>${label}<select id="${id}">${items.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
@@ -3706,6 +3868,135 @@ function firstOrderLab(){
  }
  cells.forEach((b,k)=>b.onclick=()=>{bits^=1<<k;draw()});
  x.oninput=y.oninput=draw;$('#reset').onclick=()=>{bits=0b111001;x.selectedIndex=y.selectedIndex=0;draw()};draw();
+}
+
+// Flat atoms, ground facts, positive range-restricted rules. Each branch owns its bindings.
+const hornRules=[
+ [['Reach','?x'],['Link','?x','?y'],['Reach','?y']],
+ [['Reach','?x'],['Link','?x','?x'],['Loop','?x']],
+ [['Reach','?x'],['Link','?x','A'],['Return','?x']]
+];
+function hornUnify(pattern,fact,env={}){
+ if(pattern.length!==fact.length||pattern[0]!==fact[0])return null;
+ const next={...env};
+ for(let i=1;i<pattern.length;i++){
+  const t=pattern[i];
+  if(t.startsWith('?')&&!(t in next))next[t]=fact[i];
+  else if((next[t]??t)!==fact[i])return null;
+ }
+ return next;
+}
+function hornClosure(seed,rules=hornRules){
+ const key=a=>JSON.stringify(a),facts=new Map(seed.map(a=>[key(a),a])),rounds=[];
+ while(true){
+  const add=new Map();
+  rules.forEach((rule,i)=>{
+   function join(j,env,from){
+    if(j===rule.length-1){
+     const atom=rule[j].map(t=>env[t]??t),k=key(atom);
+     if(!facts.has(k)&&!add.has(k))add.set(k,{atom,env,from,rule:i+1});
+     return;
+    }
+    for(const f of facts.values()){
+     const next=hornUnify(rule[j],f,env);
+     if(next)join(j+1,next,[...from,f]);
+    }
+   }
+   join(0,{},[]);
+  });
+  if(!add.size)return rounds;
+  rounds.push([...add.values()]);
+  for(const [k,p] of add)facts.set(k,p.atom);
+ }
+}
+lessons.splice(lessons.findIndex(l=>l.id==='firstOrder')+1,0,{
+ id:'horn',group:'Formal reasoning',short:'First-order inference',title:'Which relays get the message?',instrument:'Trace a rule through four relays',formula:'Known facts + matching rules → closure',
+ intro:'A has the message. A can send to B, and C can send to D. Can we conclude D gets it? Both links exist, but the second starts at the wrong relay. One extra fact can change the proof.',
+ pred:['Reach(A) and Link(C,D) are known. The rule is Reach(?x) ∧ Link(?x,?y) → Reach(?y). Can these two facts alone fire it?',['Yes, ?x can change halfway','No, ?x must name the same relay twice','No, variables cannot stand for A'],1,'Reach(A) binds ?x to A. The link would require ?x to be C in that very same application.'],
+ base:'A constant like A names a particular relay. A variable like ?x is a slot. A substitution fills slots with names. Unification finds a substitution that makes expressions identical. Here one side is always ground (no variables), so we only need pattern matching. A definite Horn rule says that if all its premises hold, one positive conclusion follows. Its variables are universally quantified.',
+ experiment:'Read Link(B,C) as a one-way wire B → C. Rule 1 carries the message. Rule 2 marks a reached relay with a wire to itself. Rule 3 marks a reached relay wired directly to A. Each pass uses only facts available at its start. The final pass checks that nothing new follows.',
+ task:'Advance one pass at a time. When does D first get the message? At the last pass, ask Loop(D), then change the last wire to D → D. Which binding now works? Remove the bridge. Does a self-link alone make D reachable?',
+ heading:'One substitution per firing',
+ derivation:`<h2>1 · Join two facts</h2><p>Let Reach mean “has the message.” We assume a reached relay always sends along every outgoing link. Variables can coincide. Constants keep their names. A match requires the same predicate and number of arguments, in the right order.</p>
+ <div class="eq">Reach(?x) ∧ Link(?x,?y) → Reach(?y)<br>θ = {?x ↦ A, ?y ↦ B}</div>
+ <p>Match Reach(A) first. Carry ?x = A into the second premise: we need Link(A,?y). Link(B,C) fails, but Link(A,B) supplies ?y = B. Apply the same θ to the conclusion to obtain Reach(B). This is generalized modus ponens.</p>
+ <h2>2 · Keep facts, not bindings</h2><p>At reset, the given links form A → B → C → D → A. Start a fresh substitution for each use of the rule. The B from the previous conclusion can now fill the first slot.</p>
+ <div class="eq">Pass 1: A,B → Reach(B)<br>Pass 2: B,C → Reach(C)<br>Pass 3: C,D → Reach(D)</div>
+ <p>Pass 4 finds D,A. Reach(A) is old, but Return(D) is new. Link(?x,A) accepts Link(D,A) because A is fixed. Link(?x,?x) rejects it: D and A cannot both fill one slot. Change that link to Link(D,D) and the two results swap. A loop here means one self-link, not a longer cycle.</p>
+ <h2>3 · Know when to stop</h2><p>Forward chaining adds all new conclusions, then tries every rule again. Stop only when a whole pass adds nothing. That fixed point is the closure. With four names there are at most 16 Link facts and 4 each for Reach, Loop and Return: 28 ground atoms. We store each once. Pass 5 at reset adds none.</p>
+ <p>This bound relies on finitely many constants and predicates of fixed arity, positive rules, no terms built by functions, and every head variable appearing in the body. We never invent a name. Allow P(?x) → P(next(?x)) and even one seed can generate terms forever.</p>
+ <h2>4 · What a missing fact means</h2><p>Remove B → C. Reach(D) is absent even at closure. Take the four names as the domain and make exactly the stored facts true. Every rule holds because every matched conclusion was added. This model lacks Reach(D), so the knowledge base does not entail it. Another model makes every atom true, including Reach(D). Neither the claim nor its negation is forced. That is the open-world reading.</p>`,
+ trap:'A failed match rejects one candidate, not the rule. An unfinished pass cannot establish non-entailment. Even at closure, “not entailed” does not mean “proved false.”',
+ code:`rules = [
+    [('Reach','?x'), ('Link','?x','?y'), ('Reach','?y')],
+    [('Reach','?x'), ('Link','?x','?x'), ('Loop','?x')],
+    [('Reach','?x'), ('Link','?x','A'), ('Return','?x')]]
+
+def unify(pattern, fact, bindings):
+    if len(pattern) != len(fact) or pattern[0] != fact[0]:
+        return None
+    env = bindings.copy()
+    for term, name in zip(pattern[1:], fact[1:]):
+        if term.startswith('?'):
+            term = env.setdefault(term, name)
+        if term != name:
+            return None
+    return env
+
+def closure(seed, program=rules):
+    known = set(map(tuple, seed))
+    rounds = []
+    while True:
+        new = set()
+        for *body, head in program:
+            choices = [{}]
+            for pattern in body:
+                choices = [m for env in choices for f in known
+                           if (m := unify(pattern, f, env)) is not None]
+            for env in choices:
+                new.add(tuple(env.get(t, t) for t in head))
+        new -= known
+        if not new:
+            return known, rounds
+        rounds.append(sorted(new))
+        known.update(new)
+
+seed = [('Reach','A')] + [('Link',a,b) for a,b in ['AB','BC','CD','DA']]
+facts, rounds = closure(seed)
+for i, additions in enumerate(rounds, 1):
+    print(i, additions)
+print('Loop(D):', 'entailed' if ('Loop','D') in facts else 'not entailed')`,
+ codeGuide:'Save as relay.py and run python3 relay.py (Python 3.8+). Each row lists only new atoms. Change DA to DD, then remove BC. Watch how setdefault remembers the first name and the copy protects other matches. The empty final pass returns without printing a row.',
+ question:'Start with Lit(K). The only rule is Lit(?x) ∧ Wire(?x,?y) → Lit(?y). Wires are K→L, K→M, L→N, M→N, N→K. How many distinct NEW Lit facts are added by closure, excluding the seed?',answer:'3',hint:'Write the first wave, then count the next destination just once.',why:'L and M are new, then N is new despite two proofs. K was given. That makes three additions.',transfer:'If a lamp has no proof, what would you need to conclude it is off?',
+ sources:[B('logic/first-order-logical-inference','10.8 · Generalized Modus Ponens (closing example)'),B('logic/forward','10.6 · Forward Chaining (opening definition)')]
+});
+extensions.horn=['Write a name on a sticky note marked ?x. Carry that same note from premise to premise. Take a blank one for the next firing.',
+ 'Try matching Link(?x,?x) with Link(B,C). Cover the second slot, bind B, then uncover it. It must say B too. A new variable ?y there would accept C.',
+ '<h3>Why trust a proof?</h3><p>The starting facts hold in every model of the program. Suppose all facts before a pass do too. Each successful substitution picks an instance of a universal rule. Its premises are already true in every such model, so its conclusion must be true in every one. Repeat this argument pass by pass. The closure model gives the converse for ground atoms: anything missing has a countermodel.</p>',
+ 'Why can we discard a second proof of the same atom without losing any later conclusion?'];
+function hornLab(){
+ $('#lab').innerHTML=`<div class="line"><b>Relay notebook</b><button id="reset" class="quiet">Reset</button></div>
+ <div id="controls"><label>Pass<output for="hnPass"></output><input id="hnPass" type="range" min="0" max="5" value="1"></label>
+ <label>Bridge<select id="hnBridge"><option value="BC">B → C</option><option value="CB">C → B</option><option value="">None</option></select></label>
+ <label>Last wire<select id="hnEnd"><option value="DA">D → A</option><option value="DD">D → D</option><option value="DB">D → B</option></select></label>
+ <label>Query<select id="hnQuery"><option>Reach(D)</option><option>Loop(D)</option><option>Return(D)</option></select></label></div>
+ <div aria-live="polite"><div id="stats"></div><div id="graph" class="skyGrid"></div><div id="trace"></div></div>`;
+ const pass=$('#hnPass'),bridge=$('#hnBridge'),end=$('#hnEnd'),query=$('#hnQuery');
+ const fmt=([p,...xs])=>p+'('+xs.join(',')+')';
+ function draw(){
+  const seed=[['Reach','A'],...['AB',bridge.value,'CD',end.value].filter(Boolean).map(e=>['Link',...e])];
+  const rounds=hornClosure(seed),last=rounds.length+1;
+  const finish=pass.value===pass.max;pass.max=last;if(finish)pass.value=last;
+  const n=+pass.value,done=n===last,shown=rounds.slice(0,n),known=seed.concat(shown.flat().map(p=>p.atom)).map(fmt);
+  pass.previousElementSibling.value=n+' / '+last;
+  const status=known.includes(query.value)?'Entailed':done?'Not entailed · unknown':'Not yet derived';
+  $('#stats').innerHTML=`<strong>${query.value} · ${status}</strong><span>${known.length} facts · ${done?'Fixed point':n?'Pass '+n:'Given only'}</span>`;
+  $('#graph').innerHTML=hornRules.map((r,i)=>`<b>R${i+1}</b> ${r.slice(0,-1).map(fmt).join(' ∧ ')} → ${fmt(r.at(-1))}`).join('<br>')+'<br><br><b>Given</b> '+seed.map(fmt).join(' · ')+shown.map((wave,i)=>wave.map(p=>`<p><b>${i+1} · R${p.rule} → ${fmt(p.atom)}</b><br>${p.from.map(fmt).join(' + ')}<br>${Object.entries(p.env).map(([v,c])=>v+' = '+c).join(', ')}</p>`).join('')).join('')+(done?'<b>No new facts. Stop.</b>':'');
+  const wire=seed.at(-1),env={'?x':'D'};
+  $('#trace').innerHTML=`<b>Test ${fmt(wire)} with ?x = D</b><br>`+hornRules.slice(1).map((r,i)=>`R${i+2} · ${fmt(r[1])}: ${hornUnify(r[1],wire,env)?'match':'needs '+(i?'A':'D')+' last'}`).join('<br>')+'<br>'+(known.includes('Reach(D)')?'Reach(D) available.':'Both rules also need Reach(D).');
+ }
+ pass.oninput=bridge.oninput=end.oninput=query.oninput=draw;
+ $('#reset').onclick=()=>{bridge.selectedIndex=end.selectedIndex=query.selectedIndex=0;pass.value=1;draw()};draw();
 }
 
 // Reuse the benchmark's training and validation paths only. No ranking or test reveal.
@@ -4292,7 +4583,7 @@ function evaluationLab(l){const bench=l.id==='benchmark',inputs=bench?choose('ra
 }
 
 function embeddingLab(l){const words=[['an','a → n'],['na','n → a'],['nn','n → n'],['ta','t → a'],['at','a → t'],['..','. → .']];
- $('#lab').innerHTML=`<div class="line"><b>${l.instrument}</b><button id="reset" class="quiet">Reset</button></div><div class="eq">${l.formula}</div><svg id="graph" viewBox="0 0 380 226" role="img" aria-label="Gathered two-by-two feature vectors" aria-describedby="stats trace"></svg><div aria-live="polite"><div id="stats"></div><div id="trace"></div></div><div id="controls">${choose('windowA','First window',words)+choose('windowB','Second window',words.slice(1).concat(words[0]))+range('inspect','Inspect ID (., a, n, t)',0,3,1,2)}</div>`;
+ $('#lab').innerHTML=`<div class="line"><b>${l.instrument}</b><button id="reset" class="quiet">Reset</button></div><div class="eq">${l.formula}</div><svg id="graph" viewBox="0 0 380 226" role="img" aria-label="Gathered two-by-two feature vectors" aria-describedby="stats trace"></svg><div aria-live="polite"><div id="stats"></div><div id="trace"></div></div><div id="controls">${choose('windowA','First window',words)+choose('windowB','Second window',words.slice(1).concat([words[0]]))+range('inspect','Inspect ID (., a, n, t)',0,3,1,2)}</div>`;
  function draw(){const ids=['#windowA','#windowB'].map(s=>[...$(s).value].map(c=>evalAlphabet.indexOf(c))),features=gather(demoEmbedding,ids),flat=flattenWindows(features),signals=[[[1,1],[2,2]],[[1,1],[2,2]]],g=embedGradient(ids,signals,4,2),i=+$('#inspect').value;let svg='';$('output').value=evalAlphabet[i];
  for(let b=0;b<2;b++)for(let p=0;p<2;p++){const x=123+153*p,y=70+89*b,id=ids[b][p],c=id===i?hot:teal;svg+=`<rect x="${x-60}" y="${y-32}" width="120" height="68" rx="9" fill="${c}" opacity=".13"/>`+txt(x,y-9,'ID '+id+' · '+evalAlphabet[id],c)+txt(x,y+17,'['+features[b][p].join(', ')+']')}
  $('#graph').innerHTML=svg+txt(200,211,'each position holds two features');$('#stats').textContent='Gradient at '+evalAlphabet[i]+': ['+g[i].join(', ')+']. Flattened: '+flat.map(r=>'['+r.join(', ')+']').join(' / ')+'.';$('#trace').textContent='Toy backward signal: every feature gets +1 in the first position and +2 in the second.';
@@ -4368,6 +4659,7 @@ const examples={
   "mdp": "1 Sell 4.0 6.0\n2 Sell 4.0 10.8\n3 Start 5.92 14.64\n4 Start 8.224 17.712",
   "policyIteration": "SS 4 4 Run: 12/5 42/5 -> SR\nSR 4 42/5 Run: 126/25 42/5 -> RR\nRR 45/8 75/8 Run: 45/8 75/8 -> RR",
   "qLearning": "Cash 4.0 2.0\nWalk -1.0 -0.5\nPick 12.0 6.0\nWalk 3.5 1.5\nPack 6.0 3.0\nWalk 3.5 2.5\nPick 0.0 3.0\nWalk 1.25 1.875",
+  "modelBased": "model, plan, Q, targets, p, actions: {'Dive': {'End': (1.0, 10.0)}, 'Sell': {'End': (1.0, 3.0)}, 'Sail': {'Reef': (0.75, -1.0), 'End': (0.25, -1.0)}} {'Dive': 10.0, 'Sell': 3.0, 'Sail': 5.0} {'Sell': 3.0, 'Sail': 2.5999999999999996, 'Dive': 10.0} [-1.0, 5.4, 7.0, -1.0] 0.75 Sail Sell\nrate, Sail, gap (pp), returns: 0.75 5.0 0.0 [5.0, 3]\nrate, Sail, gap (pp), returns: 0.25 1.0 50.0 [1.0, 3]",
   "bayesNet": "None 1 1/5\n1 None 1/2\n1 1 1/5\n0 1 None",
   "elimination": "ABH [(4, 2), (4, 2), (4, 2)] 2/3\nAHB [(4, 2), (8, 4), (4, 2)] 2/3\nHAB [(16, 8), (8, 4), (4, 2)] 2/3",
   "sampling": "0.8 0 None 0.8 47.0588\n0.6202 0 None 0.5594 3.164\n0.8 34 0.7941 0.7792 46.1401",
@@ -4380,6 +4672,7 @@ const examples={
   "decisionTree": "1 ID 0.9544 8 2\n2 Road 0.3476 6 4\n3 Road 0.3476 6 4\n4 Shift 0.0488 5 2\n5 Root 0 5 2",
   "logic": "W R ['111'] ['011'] consistent\nW S ['011', '111'] [] consistent\n¬S R [] ['000'] consistent\nR ∧ ¬S S [] [] conflict",
   "firstOrder": "Reset: (True, False)\nAdd Map on Ink: (True, True)\nTables: 64\nA true, B false: 12\nB true, A false: 0",
+  "horn": "1 [('Reach', 'B')]\n2 [('Reach', 'C')]\n3 [('Reach', 'D')]\n4 [('Return', 'D')]\nLoop(D): not entailed",
   "ridge": "1 4\n2 1\n6 1",
   "training": "3.0",
   "dispatch": "[0, 0, 0, 0, 0, 0]\n[0, 0, 1, 2, 0, 0]",
@@ -4444,7 +4737,7 @@ const challenges={
   ['Two nights at a cabin, empty (0) or occupied (1). Given all readings, posterior percentages for 00, 01, 10, 11 are 38, 14, 5, 43. How many percentage points of exact-match probability do you lose by submitting the two marginal modes instead of the best path?',29,'Sum by first digit, then by second digit. Look up the probability of the resulting pair.','Night one favors 0 by 52 to 48. Night two favors 1 by 57 to 43. Pair 01 has 14%, while 11 has 43%. The loss is 29 points.'],
   ['A robot ends at dock 1 with score 15 versus 12 for dock 0. At time 3 the pointers for destinations (0, 1) are (1, 0). At time 2 they are (1, 1). How many times did the winning route change docks?',2,'Start at the winning destination and look up its predecessor before consulting the earlier row.','Backtrack from 1 to 0 to 1. Both moves change docks.']],
  decisionTree:[
-  ['A factory split sends 9 parts to a leaf with entropy 0.8 bits and 3 to a pure leaf. A second split leaves 0.7 bits on average. How many more bits of gain does the first split give per part?',0.1,'The parent cancels. Compare weighted costs, not leaf counts.','The first leaves 9/12 × 0.8 = 0.6 bits. Its gain exceeds the second by 0.7 − 0.6 = 0.1 bits.'],
+  ['A factory sorts 10 good and 10 faulty parts. One split makes a balanced leaf of 12 and two pure leaves of 4 each, one per label. A second split of the same parts leaves 0.7 bits on average. How many more bits of gain does the first split give per part?',0.1,'The parent cancels. Compare weighted costs, not leaf counts.','Only the balanced leaf costs a bit per part. The first split leaves 12/20 × 1 = 0.6 bits. Its gain exceeds the second by 0.7 − 0.6 = 0.1 bits.'],
   ['A tree memorizes unique concert ticket codes. Its training root has 7 adults and 3 children. New codes use that majority. Of 20 unseen codes, 12 belong to children. What percentage does the tree classify correctly?',40,'Freeze the training majority before scoring the new tickets.','Every new code predicts adult. Eight adults out of twenty give 40%. The test majority cannot change the model.']],
  perceptron:[
   ['A mail filter starts with w = (−1, 0), b = 0. It sees a positive message (1, 2). After this one training decision, what score does it give a fresh message (3, 1) without learning from it?',3,'Predict on the first message, correct if necessary, then freeze the parameters.','The first score is −1, a miss. Add (1, 2) and raise b by 1. The new message scores 0×3 + 2×1 + 1 = 3.'],
@@ -4531,12 +4824,18 @@ const challenges={
  qLearning:[
   ['A delivery estimate is 8. The final drop incurs a penalty of 4 (reward −4), ending the episode. Tomorrow’s starting state has value 20. With α = 0.25 and γ = 0.9, what is the updated estimate?',5,'Does the next episode count as a continuation?','The terminal target is −4. Ignore tomorrow. Move a quarter of the way from 8 to −4: 8 − 3 = 5.'],
   ['A vendor starts with Q(Stall, Sell) = 2. Two separate sales end their episodes with noisy rewards 18 then 2. With constant α = 0.5, what is the estimate after both sales?',6,'Use the first update as the starting point for the second.','Halfway from 2 to 18 is 10. Halfway from 10 to 2 is 6. The last reward has more weight than the first.']],
+ modelBased:[
+  ['A kiln retry costs 2 each time. Three of five retries reach Finish, paying 8, 12 and 10 one step later. The other two end immediately. At γ = 1, how many credits better is the fitted retry plan than scrapping for 2 now?',2,'Compute expected net return before subtracting scrap value.','Retry gives −2 + (3/5) × 10 = 4. Scrapping gives 2. The margin is 2.'],
+  ['A frozen routing model was fit on 9 arrivals out of 12 runs. A detour opens. In 20 fresh runs, 8 arrive. What is the absolute arrival calibration gap in percentage points?',35,'Keep training and test denominators separate.','The forecast remains 75%. The observed rate is 40%. The gap is 35 percentage points; pooling would leak test outcomes into the fit.']],
  bayesNet:[
   ['Two independent fair switches X and Y feed a buzzer. For XY = 00, 01, 10, 11 its chances of sounding are 10%, 20%, 30%, 40%. It sounds. What percent chance is X on? Enter the number only.',70,'Give each pair the same initial weight. Which two sounding rows include X?','Of 100 equal shares per pair, 10 + 20 + 30 + 40 sound. X is on for the last 30 + 40 of those 100 shares: 70%.'],
   ['Dust occurs on 40% of days, independently of fog. On foggy days a sensor flashes 75% of the time with dust and 50% without it. Today is foggy and there was no flash. What percent chance is there dust? Enter the number only.',25,'Work within foggy days. Use the complements of the two flash rates.','Of 100 foggy shares, 40 have dust. No flash keeps 10 dusty shares and 30 clean ones. Dust accounts for 10/40 = 25%.']],
  elimination:[
   ['A timetable has factors f(T,R), g(R,S), h(R,D), k(S). T has 3 values, R has 4, S has 2, and D is observed. Restrict D, then eliminate R first. How many cells are in the joined table just before summing?',24,'Take the union of the axes of factors containing R. Count R once and omit the fixed axis.','The inputs use TR, RS and R. The product on TRS has 3 × 4 × 2 = 24 cells. Only after summing does it shrink to six.'],
   ['A fair coin selects machine A or B. Their chances of high heat are 0.8 and 0.2. A lamp lights with probability 0.75 at high heat and 0.25 otherwise, regardless of machine. It lights. Sum away heat. What percent chance was A selected?',65,'For each machine combine both heat paths, then use the equal priors and normalize.','A gives 0.8 × 0.75 + 0.2 × 0.25 = 0.65. B gives 0.35. The masses are 0.325 and 0.175. Divide the first by 0.5 to get 65%.']],
+ horn:[
+  ['A studio has Signed(M), Signed(N) and clips Pair(M,M), Pair(M,N), Pair(N,N), Pair(P,P). Its only rule is Signed(?x) ∧ Pair(?x,?x) → Solo(?x). How many distinct Solo facts follow?',2,'Keep the same name in all three slots.','M and N each have a matching pair and signature. The mixed pair fails equality. P lacks a signature.'],
+  ['A rumor starts with Heard(Q). The only rule is Heard(?a) ∧ Told(?a,?b) → Heard(?b). Told edges are Q→R, R→S, S→Q, S→T and U→T. At closure, how many distinct Heard facts are entailed, including the seed?',4,'Follow arrows forward and count each listener once.','Q reaches R, then S. S sends back to Q and on to T. Q already counts. U→T does not run backward, so U remains unknown.']],
  firstOrder:[
   ['Each film has subtitles in exactly the languages listed: A in English and Hindi, B in Hindi and French, C in French and English. How many languages could you choose once for the whole festival so every film has those subtitles?',0,'Take the intersection, not the union. Try the language shared by A and B on C.','Only Hindi survives A and B, and C lacks Hindi. Every pair of films shares a language, but the three together do not.'],
   ['Two parks and two buses. Each of the four possible bus stops (a bus serving a park) can independently be present or absent. How many distinct tables refute the inference from “every park has a bus” to “one bus serves both parks”?',2,'Can either bus serve both parks in a countermodel? How must the parks split?','Both parks need service and neither bus may serve both. Each bus must serve a different park. Swapping their routes gives the only other table. This counts just the stated domains.']
@@ -4933,7 +5232,8 @@ function assessment(l){
   form.onsubmit=e=>{
    e.preventDefault();const correct=submitNumber(state,l,kind,$('#'+input).value);
    if(correct===null)return feedback('Enter a number, including its sign if negative.',true);
-   refresh();feedback(correct?'Correct. '+why:'Try again. '+hint,!correct);
+   refresh();const next=main?(outcome(state,id,kind).clean?' Try the transfer case next without notes if you can.':' Try the transfer case next for more practice.'):(kind==='transfer'?' Return for the later case at its suggested time.':' Compare your reasoning with the explanation.');
+   feedback(correct?'Correct. '+why+next:'Try again. '+hint+' Revise your number and check it.',!correct);
   };
   if(!main)$('#'+input).focus();
  }
@@ -5049,7 +5349,8 @@ const pos=()=>lessons.indexOf(current());
 const depthNames=['Idea','Explore','Math','Code','Check'];
 const num=i=>String(i+1).padStart(2,'0');
 const narrow=matchMedia('(max-width:1100px)');
-function toggleMenu(on){document.body.classList.toggle('showIndex',on);$('#menu').setAttribute('aria-expanded',String(on))}
+function revealCurrent(){const rail=$('#nav'),active=rail.querySelector('[aria-current]');if(!rail.clientHeight||!active)return;const r=rail.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.top<r.top)rail.scrollTop+=a.top-r.top;else if(a.bottom>r.bottom)rail.scrollTop+=a.bottom-r.bottom}
+function toggleMenu(on){document.body.classList.toggle('showIndex',on);$('#menu').setAttribute('aria-expanded',String(on));if(on)revealCurrent()}
 toggleMenu(!narrow.matches);narrow.onchange=()=>toggleMenu(!narrow.matches);
 $('#menu').onclick=()=>toggleMenu(!document.body.classList.contains('showIndex'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&narrow.matches&&document.body.classList.contains('showIndex')){toggleMenu(false);$('#menu').focus()}});
@@ -5062,8 +5363,8 @@ const studyRoutes=[
  ['Look inside a text model','After context windows and gradients. Follow the shapes before tracing attention.','matrix embeddings contextMLP hierarchy tokenizer attention block nextToken'],
  ['Find a route or plan a move','After Inputs and rules. Compare number of stops with cost. Then try an opponent.','states frontier estimate csp minimax'],
  ['Reason from noisy clues','After fractions. Start with counts; compare exact and sampled answers.','sample bayes bayesNet elimination sampling filtering viterbi particles voi naiveBayes perceptron decisionTree'],
- ['Learn from decisions','After States and paths and Bayes. Compare planning with learning from one outcome.','expectimax mdp policyIteration qLearning'],
- ['Test a logical claim','Only true and false needed. Look for a single case that breaks a rule.','logic firstOrder'],
+ ['Learn from decisions','After States and paths and Bayes. Compare planning with learning from one outcome.','expectimax mdp policyIteration qLearning modelBased'],
+ ['Test a logical claim','Only true and false needed. Look for a single case that breaks a rule.','logic firstOrder horn'],
  ['Audit an experiment','After Test against baselines. Compare the same cases, then vary one choice.','paired ablation abstention preference']
 ];
 function openRoutes(){
@@ -5074,10 +5375,9 @@ function openRoutes(){
  document.body.append(box);box.onclose=()=>box.remove();
  box.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{box.close();jump(lessons.findIndex(l=>l.id===b.dataset.stop))});box.showModal();
 }
-function nav(){const {seen,solved:n,first,pairs,due}=overview(state);
- $('#nav').innerHTML=`<div class="courseMeta"><strong>AI foundations</strong><div class="small">${seen} lessons opened<br>${n} of ${lessons.length} checks correct</div>
- <progress max="${lessons.length}" value="${n}" aria-label="Numeric checks correct"></progress>
- <div class="small">${first} first try without recorded help<br>${pairs} transfer pairs</div>
+function nav(){const {seen,solved:n,due}=overview(state);
+ const invitation=state.current==='learn'&&state.first.learn===undefined?'Start with a prediction, then explore the rover.':`Continue ${current().short} · ${depthNames[state.depth]}`;
+ $('#nav').innerHTML=`<div class="courseMeta"><strong>AI foundations</strong><div class="small">${seen>1||n?`${seen} ${seen===1?'lesson':'lessons'} opened · ${n} ${n===1?'check':'checks'} correct`:invitation}</div>${n?`<progress max="${lessons.length}" value="${n}" aria-label="Numeric checks correct"></progress>`:''}
  <button id="chooseRoute" aria-haspopup="dialog">Choose a route →</button><button id="showProgress">Review evidence →</button>${due.length?`<button id="due">${due.length} later cases ready →</button>`:''}</div>`+
  lessons.map((l,i)=>`${l.group!==lessons[i-1]?.group?`<h3>${l.group}</h3>`:''}<button data-index="${i}" ${l===current()?'aria-current="page"':''}><span>${state.solved[l.id]?'✓':num(i)}</span>${l.short}</button>`).join('')+'<button id="openCapstone" aria-haspopup="dialog"><span>↗</span>Final capstone</button>';
  $('#chooseRoute').insertAdjacentHTML('beforebegin','<button id="tryWarm" aria-haspopup="dialog">Beginner diagnostic →</button>');
@@ -5087,6 +5387,7 @@ function nav(){const {seen,solved:n,first,pairs,due}=overview(state);
  $('#nav').querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>jump(+b.dataset.index));
  $('#showProgress').onclick=()=>{toggleMenu(!narrow.matches);$('#notes').click();$('#evidencePanel').open=true;$('#evidencePanel summary').focus()};
  if($('#due'))$('#due').onclick=()=>{jump(lessons.findIndex(l=>l.id===due[0]),4);$('#openLater').focus()};
+ revealCurrent();
 }
 function roverLabel(){
  const label=$('#roverStatus');if(!label)return;
@@ -5124,7 +5425,16 @@ function prediction(l,preview){
  }
  if(state.pred[l.id]!==undefined)pick(state.pred[l.id]);
 }
-function references(l){return `<details class="src"><summary>Study the original material</summary>${l.sources.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${n} ↗</a>`).join('')}</details>`}
+const avCurrent=true; // Only the build may enable this after reproducing the AV receipt.
+function verificationNote(id){
+ const sampled={decisionTree:'Factory split gains and transfer key',logic:'Rain and wet-soil rules in both directions with one fact',attention:'Masked and open prefix outputs on paired suffix edits',normBackward:'Input gradients with training and fixed statistics'}[id];
+ const ax={filtering:'Fan paths, prediction, filtering and smoothing',particles:'Particle draws, weights and resampling',elimination:'Relay factors, evidence and order costs',sampling:'Recording draws, rejection and weighted estimates',bayesNet:'Printer joint masses, normalization and explaining away',qLearning:'Orchard TD timing and terminal replay',modelBased:'Harbor empirical plan, online Q and frozen tests',mdp:'Press deadline returns and stationary limits (Python finite rows)',policyIteration:'Shuttle policy values, joint switches and stable ties',minimax:'Gate guarantees, reply order and pruning windows (Python score and visits)',expectimax:'Field utilities, adversary and forecast thresholds (Python choice and values)',estimate:'A* route priorities and goal costs (Python compares B and G only)',csp:'Exam domains, branching, restoration and first solutions against exhaustive assignments',frontier:'BFS and UCS frontier order, costs and goal removal (Python ranks complete routes only)',states:'Desk states, legal finishes and duplicate costs',nextToken:'Shifted labels, prefix scores, readout updates and generation',block:'Row normalization, causal heads and both skip paths with a shared feed-forward map',tokenizer:'Overlapping counts and frozen ranks, UTF-8 bytes and round trips',hierarchy:'Ordered pairs and causal cuts, tree and flat logits',normalization:'Per-feature batch and frozen moments, epsilon, affine transform and tanh (Python activates row one only)',batches:'Seeded replay, redraw and separate tanh probe (Python covers the bias run only)',contextMLP:'Context network training and gradients (Python covers only the hidden layer)',matrix:'Transpose, reshape, bias broadcasting and summed slopes',context:'Padded histories, suffix fallback and pooled scores including stops',embeddings:'One-hot lookup, position order and repeated-ID gradients',fitlogits:'Raw and add-one row gradients, losses and updates at six rates',benchmark:'Token-weighted scores, validation choice and test reveal on four splits',bigram:'Padded counts, smoothing, generation and mean log loss',softmax:'Shifted scores, chances and log probabilities',sample:'Ticket weights and interval boundaries',bayes:'Joint counts and conditional denominators',neuron:'Tanh scores, gradients and selected training runs',xor:'Affine and hidden scores at the four corners',descent:'Squared loss updates and stability',reverse:'Shared square and repeated operand gradients',slope:'Bowl tangent and forward secant',partials:'Pump time and drain partials',paths:'Square and double branch slopes'}[id];
+ const scope=ax||sampled||{naiveBayes:'Red, stamped parcel at k = 1, with and without a copied tag',viterbi:'Prefix scores, pointers and paths for 010 at the reset settings'}[id];
+ const status=!scope?'Unreviewed':avCurrent?(ax?'Selected calculations and keys checked':'One calculation checked'):'Evidence not current';
+ const machine=!scope?'No claim checked.':ax?(avCurrent?`${ax}: lab grid, Python example, prediction and three numeric keys matched independent results.`:'No current result for this build.'):`${scope}. ${avCurrent?'JavaScript and Python matched an independent calculation.':'No current result for this build.'}`;
+ return `<details class="verification"><summary>Verification · ${status}</summary><p class="small"><b>Automated:</b> ${machine}</p><p class="small"><b>Sources:</b> ${avCurrent&&id==='filtering'?'CS188 §§8.2, 8.2.1 excerpts only. Fan and smoothing local.':avCurrent&&id==='particles'?'CS188 §§8.4, 8.4.1 excerpts only. Local filter stops instead of restarting at zero weight.':avCurrent&&id==='elimination'?'CS188 §§6.6.1, 6.2 excerpts only. Relay local.':avCurrent&&id==='sampling'?'CS188 §§6.7.2–6.7.3 excerpts only. Recording and ESS local.':avCurrent&&id==='bayesNet'?'CS188 §§6.2, 6.3, 6.5.3 excerpts only. Printer model local.':avCurrent&&id==='qLearning'?'CS188 §§5.3–5.4 excerpts only. Orchard log local.':avCurrent&&id==='modelBased'?'CS188 §§5.2–5.3 excerpts only. Held-out design local.':avCurrent&&id==='mdp'?'CS188 §§4.1–4.3 excerpts only. Press and ties local. Slides unchecked.':avCurrent&&id==='policyIteration'?'CS188 §§4.3–4.4 excerpts only. Shuttle and ties local.':avCurrent&&id==='minimax'?'CS188 §§3.1–3.2 excerpts only. Tree and ties are local. Slides unchecked.':avCurrent&&id==='expectimax'?'CS188 §§3.3, 3.2.1 and 7.1 excerpts only. Forecast and ties are local. Slides unchecked.':avCurrent&&id==='estimate'?'CS188 §1.4 excerpts only. Scales and map are local.':avCurrent&&id==='csp'?'CS188 §§2.1–2.4 excerpts only. Timetables and ties are local.':avCurrent&&id==='frontier'?'CS188 §§1.2–1.3 excerpts only. Map, ties and exercises are local.':avCurrent&&id==='states'?'CS188 §§1.2–1.3 excerpts only. Booklet and deadline examples are local.':avCurrent&&id==='nextToken'?'Selected gpt.py passages only. Fixed features and readout training are local.':avCurrent&&id==='block'?'Selected passages only: gpt.py, Layer Normalization and the Transformer paper. Toy weights and epsilon are local.':avCurrent&&id==='tokenizer'?'Supplemental minbpe and RFC 3629 excerpts only. Videos not reviewed.':avCurrent&&id==='hierarchy'?'WaveNet architecture and supplemental Makemore grouping only. Videos not reviewed.':avCurrent&&id==='normalization'?'BatchNorm paper and Makemore forward excerpts only. Running variance is a teaching convention. Videos not reviewed.':avCurrent&&id==='batches'?'Supplemental Makemore notebooks: splits, mini-batches and saturation diagnostics only. Video not reviewed.':avCurrent&&id==='contextMLP'?'Supplemental Makemore notebook: forward pass, loss and update only. Video not reviewed.':avCurrent&&id==='matrix'?'Supplemental Makemore notebook: affine shapes and bias only. Video not reviewed.':avCurrent&&id==='context'?'Supplemental Makemore notebook: padding and stop targets only. Video not reviewed.':avCurrent&&id==='embeddings'?'Supplemental Makemore notebook: lookup and reshape only. Video not reviewed.':avCurrent&&id==='fitlogits'?'Supplemental Makemore notebook: one-hot scores, mean loss and update only. Video not reviewed.':avCurrent&&id==='benchmark'?'CS188 §9.1: split roles only. Video not reviewed.':avCurrent&&id==='bigram'?'Supplemental Makemore notebook: counts, add-one, sampling and loss only. Video not reviewed.':avCurrent&&id==='softmax'?'Supplemental Makemore notebook: normalization only, not stability. Video not reviewed.':avCurrent&&id==='sample'?'Supplemental Makemore notebook: normalization and sampling only. Video not reviewed.':avCurrent&&id==='bayes'?'CS188 §§6.1–2 rules and enumeration only.':avCurrent&&id==='neuron'?'Supplemental CS188 §9.6 update rule only. Video not reviewed.':avCurrent&&id==='xor'?'CS188 §§9.9.1–2 separator and layer context only, not this XOR example. Video not reviewed.':avCurrent&&id==='descent'?'CS188 §9.6 update rule only. Video not reviewed.':avCurrent&&id==='reverse'?'Micrograd engine code only. Video not reviewed.':ax?(avCurrent&&id!=='paths'?'CS188 optimization context only. Micrograd not checked.':'No current passage check.'):sampled?(avCurrent?'Selected passage compared only (AW ledger).':'No current comparison.'):scope?'CS188 reference recorded; independent review pending.':'Not reviewed for verification.'} <b>Editorial:</b> ${ax?'Independent review of wording and explanations pending; unreviewed.':sampled&&avCurrent?'One text sample compared; remaining material unreviewed.':'Prose and assessments unreviewed.'}</p></details>`;
+}
+function references(l){return `<details class="src"><summary>Study the original material</summary>${l.sources.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${n} ↗</a>`).join('')}</details>`+verificationNote(l.id)}
 const walk={slope:'Compare the printed slope with −4. The final gap is too small to change the stored input. This is a computer rounding limit, not a flat curve.',paths:'Change only the second += to =. Compare the numeric and computed derivatives. Why does the test at zero still pass?',descent:'Each row shows the learning rate, the setting after six updates and the final loss. Change the initial value and retry the four rates.',frontier:'The two min calls rank complete routes by different keys. This is a small independent reference, not a scalable search algorithm. Add a new path and test the tie rule.',estimate:'The dictionary pairs each state with a value. Compare the two priorities on each row. Which change reverses their order?',ridge:'Follow i, the position, by hand. Before changing < to <=, predict which output row changes.',training:'The inner loop adds both error signals. The outer loop starts a fresh gradient each time. Move the reset outside the outer loop to reproduce stale gradients.',dispatch:'Each row reports extra cost as the direct toll increases from 3 to 8. Replace <= with < and explain why a tie changes one case.'};
 function codePanel(l){$('#lab').innerHTML='<div class="line"><b>Python 3</b><button id="copy">Copy Python</button></div><pre tabindex="0"></pre><details><summary>Reveal recorded output</summary><pre id="observed" tabindex="0"></pre></details>';$('#observed').textContent=examples[l.id];
  const output=$('#lab details');
@@ -5158,6 +5468,7 @@ function mountLab(l,i,d){
  else if(l.id==='mdp')mdpLab();
  else if(l.id==='policyIteration')policyLab();
  else if(l.id==='qLearning')qLab();
+ else if(l.id==='modelBased')harborLab();
  else if(l.id==='bayesNet')netLab();
  else if(l.id==='elimination')veLab();
  else if(l.id==='sampling')echoLab();
@@ -5170,6 +5481,7 @@ function mountLab(l,i,d){
  else if(l.id==='decisionTree')decisionTreeLab();
  else if(l.id==='logic')logicLab();
  else if(l.id==='firstOrder')firstOrderLab();
+ else if(l.id==='horn')hornLab();
  else if(l.id==='paired')pairedLab();
  else if(l.id==='ablation')ablationLab();
  else if(l.id==='abstention')abstentionLab();
@@ -5203,15 +5515,11 @@ function render(){const l=current(),i=pos(),d=state.depth;document.title=l.short
  const head=[l.title,l.instrument,l.heading,'Trace the program','Try a new case'][d];
  const text=[preview&&l.id==='fitlogits'?'Start from equally likely symbols. Which way should a single score move?':l.intro,l.detail||l.base,'',l.codeGuide||walk[l.id],'Use what you learned about '+l.short.toLowerCase()+'. Check the number, then explain your reasoning.'][d];
  $('#lead').innerHTML=`<div class="eyebrow">${num(i)} &nbsp; / &nbsp; ${d?l.short:l.group}</div><h1 tabindex="-1">${head}</h1>${text?`<p class="intro">${text}</p>`:''}${d===0&&l.context?`<p>${l.context}</p>`:''}`;
- if(i===0&&d===0){
-  $('#lead').insertAdjacentHTML('afterbegin','<button id="beforeCourse" aria-haspopup="dialog">Optional · Check Python &amp; math first →</button>');
-  $('#beforeCourse').onclick=openDiagnostic;
- }
  $('#read').innerHTML='';mountLab(l,i,preview?4:d);
  // These texts explicitly give the four-pulse distance, independent of the controls.
  if((l.id==='function'&&d===2)||(l.id==='test'&&[0,2,3].includes(d)))exposeRover();
  const extension=extensions[l.id];
- if(d===0){prediction(l,preview);if(!preview)$('#read').insertAdjacentHTML('afterbegin',`<p class="takeaway">${extension[0]}</p>`)};
+ if(d===0){prediction(l,preview);if(!preview)$('#read').insertAdjacentHTML('beforeend',`<p class="takeaway">${extension[0]}</p>`);if(i===0){$('#read').insertAdjacentHTML('beforeend','<button id="beforeCourse" class="quiet" aria-haspopup="dialog">Optional · Check Python &amp; math first →</button>');$('#beforeCourse').onclick=openDiagnostic}};
  if(d===1)$('#read').innerHTML=`${l.detail?`<p>${l.base}</p>`:''}${l.experiment?`<p>${l.experiment}</p>`:''}<h2>Try this</h2><p>${l.task}</p><details><summary>What could fool you?</summary><p>${l.trap}</p></details>`;
  if(d===2)$('#read').innerHTML=`<details><summary>Refresh the prerequisite</summary><p>${extension[1]}</p></details>`+l.derivation+`<h2>Check the assumption</h2><p>${l.trap}</p><details><summary>Go deeper</summary>${extension[2]}</details>`+references(l);
  if(d===3){codePanel(l);$('#read').innerHTML=`<h2>Run it yourself</h2><p>Predict the output first. Compare it with the recorded run, then copy the program into a local Python 3 file. Change one input and explain the difference.</p><details><summary>New to Python?</summary><p>Save the copied text as <code>trial.py</code>. In Terminal, type <code>python3 </code> followed by a space, drag the file into the window, then press Return. The page does not run your edits.</p></details>`+references(l)}
